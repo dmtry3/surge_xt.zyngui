@@ -230,17 +230,17 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         return "a" if self.scene == 0 else "b"
 
     def _fx_slots(self):
-        """6 primary FX slots for current scene: Insert 1-2, Send 1-2, Global 1-2."""
+        """All 12 FX slots for current scene: Insert 1-4, Send 1-4, Global 1-4."""
         if self.scene == 0:
             return [
-                ("I1", "fx1"), ("I2", "fx2"),
-                ("S1", "fx5"), ("S2", "fx6"),
-                ("G1", "fx7"), ("G2", "fx8"),
+                ("I1", "fx1"), ("I2", "fx2"), ("I3", "fx9"), ("I4", "fx10"),
+                ("S1", "fx5"), ("S2", "fx6"), ("S3", "fx13"), ("S4", "fx14"),
+                ("G1", "fx7"), ("G2", "fx8"), ("G3", "fx15"), ("G4", "fx16"),
             ]
         return [
-            ("I1", "fx3"), ("I2", "fx4"),
-            ("S1", "fx5"), ("S2", "fx6"),
-            ("G1", "fx7"), ("G2", "fx8"),
+            ("I1", "fx3"), ("I2", "fx4"), ("I3", "fx11"), ("I4", "fx12"),
+            ("S1", "fx5"), ("S2", "fx6"), ("S3", "fx13"), ("S4", "fx14"),
+            ("G1", "fx7"), ("G2", "fx8"), ("G3", "fx15"), ("G4", "fx16"),
         ]
 
     def _index_controllers(self):
@@ -377,9 +377,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
                 label="Play",
                 controls=self._resolve_items([
                     ("{s}_polymode", "PlayMode"),
+                    ("{s}_octave", "Octave"),
                     ("{s}_pitch", "Pitch"),
                     ("{s}_portamento", "Glide"),
-                    ("{s}_pbrange_up", "PB Up"),
                 ]),
                 meta={"section": "Macro", "bank": 2},
             ),
@@ -387,10 +387,10 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
                 title="Macro: Voice",
                 label="Voice",
                 controls=self._resolve_items([
+                    ("{s}_pbrange_up", "PB Up"),
+                    ("{s}_pbrange_dn", "PB Down"),
                     ("{s}_drift", "Drift"),
                     ("{s}_vca_level", "VCA Gain"),
-                    ("{s}_vca_velsense", "Vel>VCA"),
-                    ("{s}_ktrkroot", "Key Root"),
                 ]),
                 meta={"section": "Macro", "bank": 3},
             ),
@@ -399,11 +399,22 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
                 label="Global",
                 controls=self._resolve_items([
                     ("scenemode", "Scn Mode"),
+                    ("splitkey", "Split Key"),
                     ("polylimit", "Poly Lim"),
                     ("character", "Character"),
-                    ("fx_bypass", "FX Byp"),
                 ]),
                 meta={"section": "Macro", "bank": 4},
+            ),
+            TouchSubpage(
+                title="Macro: System",
+                label="System",
+                controls=self._resolve_items([
+                    ("{s}_vca_velsense", "Vel>VCA"),
+                    ("{s}_ktrkroot", "Key Root"),
+                    ("fx_bypass", "FX Byp"),
+                    ("scene_active", "Act Scn"),
+                ]),
+                meta={"section": "Macro", "bank": 5},
             ),
         ]
 
@@ -494,6 +505,15 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
                     ("{s}_lowcut", "Highpass"),
                 ]),
                 meta={"section": "Flt", "bank": 3},
+            ),
+            TouchSubpage(
+                title="Flt: Subtype",
+                label="Subtype",
+                controls=self._resolve_items([
+                    ("{s}_filter1_subtype", "F1 Subtype"),
+                    ("{s}_filter2_subtype", "F2 Subtype"),
+                ]),
+                meta={"section": "Flt", "bank": 4},
             ),
         ]
 
@@ -612,9 +632,64 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
                     ("{s}_level_ring12", "Ring 1x2"),
                     ("{s}_level_ring23", "Ring 2x3"),
                     ("{s}_fm_depth", "FM Depth"),
-                    ("{s}_level_pfg", "PreFltGn"),
+                    ("{s}_fm_switch", "FM Route"),
                 ]),
                 meta={"section": "Mix", "bank": 1},
+            ),
+            TouchSubpage(
+                title="Mix: Tone",
+                label="Noise/PFG",
+                controls=self._resolve_items([
+                    ("{s}_level_pfg", "PreFltGn"),
+                    ("{s}_noisecol", "Noise Col"),
+                    ("{s}_mute_ring23", "R23 Mute"),
+                    ("{s}_route_ring23", "R23 Rte"),
+                ]),
+                meta={"section": "Mix", "bank": 2},
+            ),
+            TouchSubpage(
+                title="Mix: Mute",
+                label="Mute",
+                controls=self._resolve_items([
+                    ("{s}_mute_o1", "O1 Mute"),
+                    ("{s}_mute_o2", "O2 Mute"),
+                    ("{s}_mute_o3", "O3 Mute"),
+                    ("{s}_mute_noise", "N Mute"),
+                ]),
+                meta={"section": "Mix", "bank": 3},
+            ),
+            TouchSubpage(
+                title="Mix: Solo",
+                label="Solo",
+                controls=self._resolve_items([
+                    ("{s}_solo_o1", "O1 Solo"),
+                    ("{s}_solo_o2", "O2 Solo"),
+                    ("{s}_solo_o3", "O3 Solo"),
+                    ("{s}_solo_noise", "N Solo"),
+                ]),
+                meta={"section": "Mix", "bank": 4},
+            ),
+            TouchSubpage(
+                title="Mix: Route",
+                label="Flt Route",
+                controls=self._resolve_items([
+                    ("{s}_route_o1", "O1 Route"),
+                    ("{s}_route_o2", "O2 Route"),
+                    ("{s}_route_o3", "O3 Route"),
+                    ("{s}_route_noise", "N Route"),
+                ]),
+                meta={"section": "Mix", "bank": 5},
+            ),
+            TouchSubpage(
+                title="Mix: Ring M/S",
+                label="Ring M/S",
+                controls=self._resolve_items([
+                    ("{s}_mute_ring12", "R12 Mute"),
+                    ("{s}_solo_ring12", "R12 Solo"),
+                    ("{s}_route_ring12", "R12 Rte"),
+                    ("{s}_solo_ring23", "R23 Solo"),
+                ]),
+                meta={"section": "Mix", "bank": 6},
             ),
             TouchSubpage(
                 title="Mix: Sends",
@@ -1305,7 +1380,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             self._draw_lfo_body(x0, y0, x1, y1, accent, sub_h, gap, "SLFO", 6, "SL", self.slfo_idx)
         elif sec.title == "FX":
             self._draw_fx_body(x0, y0, x1, y1, accent, sub_h, gap)
-        elif sec.title == "Mix" and self.active_subpage_idx in (0, 2, 3, 4):
+        elif sec.title == "Mix" and self.active_page_title in ("Mix: Osc", "Mix: Sends", "Mix: FX Ret", "Mix: Master"):
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self._draw_mix_faders(x0, y0 + sub_h + gap, x1, y1, accent)
         else:
@@ -1753,7 +1828,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         left_items = [(sl, i == cur_idx, f"FX: {sl} {cur_bank}") for i, (sl, _) in enumerate(slots)]
         right_items = [(b, b == cur_bank, f"FX: {cur_lbl} {b}") for b in banks]
-        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.38)
+        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.30)
 
         # FX Type Stepper Header
         self._sync_fx_short_names(cur_key, cur_lbl)
