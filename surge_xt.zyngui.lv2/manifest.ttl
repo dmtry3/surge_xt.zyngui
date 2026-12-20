@@ -1,0 +1,10 @@
+@prefix ui:     <http://lv2plug.in/ns/extensions/ui#> .
+@prefix zyngui: <http://zynthian.org/ns/lv2/zyngui#> .
+
+<https://surge-synthesizer.github.io/lv2/surge-xt> ui:ui <http://zynthian.org/plugins/zyngui/user/surge_xt#surge_xt> .
+
+<http://zynthian.org/plugins/zyngui/user/surge_xt#surge_xt>
+	a zyngui:widget ;
+	ui:binary <zynthian_widget_surge_xt.py> ;
+	zyngui:apiVersion 1 ;
+	zyngui:help <zynthian_widget_surge_xt.html> .

@@ -1,0 +1,1662 @@
+# ******************************************************************************
+# ZYNTHIAN PROJECT: Zynthian GUI
+#
+# Surge XT Touch Widget built on zyngui.zynthian_widget_touch.ZynthianTouchWidget
+#
+# Copyright (C) 2026 dmtry3 / Zynthian Contributors
+#
+# ******************************************************************************
+
+"""Surge XT LV2 widget built on Zynthian's ZynthianTouchWidget base class.
+
+Features:
+- Signature Surge XT studio-dark slate palette with Surge Orange (Scene A)
+  and Electric Blue (Scene B) accents
+- Custom Surge XT-styled controls (beveled cards, LCD value readouts,
+  ticked grooves, metallic slider/fader caps, LED toggles) applied across
+  all custom tabs and More fallback pages
+- 8 top-level sections: Macro, Osc, Flt, Env, LFO, SLFO, FX, Mix + More
+- Smart scene filtering so inactive-scene duplicates never clutter More
+- Large touch-friendly header tabs (56 px) and recessed sub-bars (48 px)
+"""
+
+import math
+import re
+
+from zyngui.zynthian_widget_touch import (
+    TouchSection,
+    TouchSubpage,
+    ZynthianTouchWidget,
+    format_zctrl_value,
+    mix_hex,
+    set_zctrl_norm,
+    zctrl_norm,
+)
+
+MULTI_INSTANCE = True
+
+SURGE_ORANGE = "#ff9000"
+SURGE_ORANGE_HI = "#ffb347"
+SURGE_BLUE = "#38bdf8"
+SURGE_BLUE_HI = "#7dd3fc"
+SURGE_TEAL = "#2dd4bf"
+
+OSC_TYPES = [
+    "Classic", "Modern", "Wavetable", "Window", "Sine", "FM2",
+    "FM3", "String", "Twist", "Alias", "S&H Noise", "Audio In",
+]
+
+OSC_PARAM_NAMES = {
+    0:  ["Shape", "Width 1", "Width 2", "Sub Mix", "Sync", "Detune", "Voices"],
+    1:  ["Saw", "Pulse", "Tri/Sub", "Width", "Sync", "Detune", "Voices"],
+    2:  ["Morph", "Skew V", "Saturate", "Formant", "Skew H", "Detune", "Voices"],
+    3:  ["Morph", "Formant", "Window", "Low Cut", "High Cut", "Detune", "Voices"],
+    4:  ["Shape", "Feedback", "FM Mode", "Low Cut", "High Cut", "Detune", "Voices"],
+    5:  ["M1 Amt", "M1 Ratio", "M2 Amt", "M2 Ratio", "M12 Off", "Phase", "Feedback"],
+    6:  ["M1 Amt", "M1 Ratio", "M2 Amt", "M2 Ratio", "M3 Amt", "M3 Ratio", "Feedbk"],
+    7:  ["Exciter", "S1 Decay", "S2 Decay", "Detune", "Balance", "Stiff", "Tone"],
+    8:  ["Engine", "Harmonic", "Timbre", "Morph", "Aux Mix", "LPG Rsp", "LPG Dec"],
+    9:  ["Wave", "Wrap", "Mask", "Thresh", "Crush", "Detune", "Voices"],
+    10: ["Correl", "Width", "Low Cut", "High Cut", "Sync", "Detune", "Voices"],
+    11: ["Channel", "Gain", "Scn Mix", "Low Cut", "High Cut", "Param 6", "Param 7"],
+}
+
+FILTER_TYPES = [
+    "Off", "LP 12dB", "LP 24dB", "LP Ladder", "HP 12dB", "HP 24dB",
+    "BP 12dB", "Notch 12", "Comb +", "S&H", "Vintage", "OB-Xd 12",
+    "OB-Xd 24", "K35 LP", "K35 HP", "Diode Lad", "CutWrp LP", "CutWrp HP",
+    "CutWrp N", "CutWrp BP", "OB-Xd HP", "OB-Xd N", "OB-Xd BP", "BP 24dB",
+    "Notch 24", "Comb -", "Allpass", "CutWrp AP", "ResWrp LP", "ResWrp HP",
+    "ResWrp N", "ResWrp BP", "ResWrp AP", "Tri-Pole",
+]
+
+FX_TYPES = [
+    "Off", "Delay", "Reverb 1", "Phaser", "Rotary", "Distortion",
+    "EQ", "FreqShift", "Conditioner", "Chorus", "Vocoder", "Reverb 2",
+    "Flanger", "RingMod", "Airwindows", "Neuron", "Graphic EQ", "Resonator",
+    "CHOW", "Exciter", "Ensemble", "Combulator", "Nimbus", "Tape",
+    "Treemonster", "Waveshaper", "Mid-Side", "Spring Rev", "Bonsai",
+]
+
+FX_PARAM_NAMES = {
+    0:  ["Param 1", "Param 2", "Param 3", "Param 4", "Param 5", "Param 6", "Param 7", "Param 8", "Param 9", "Param 10", "Param 11", "Param 12"],
+    1:  ["Left Time", "Right Time", "Feedback", "Crossfeed", "Low Cut", "High Cut", "Mod Rate", "Mod Depth", "Ducking", "Width", "Mix", "—"],
+    2:  ["Pre-Delay", "Shape", "Room Size", "Decay", "Damping", "Low Cut", "Freq 1", "Gain 1", "High Cut", "Mix", "Width", "—"],
+    3:  ["Stages", "Spread", "Center", "Sharpness", "Mod Rate", "Mod Depth", "Stereo", "Feedback", "Tone", "Mix", "Width", "—"],
+    4:  ["Horn Rate", "Doppler", "Tremolo", "Rotor Rate", "Drive", "Model", "Width", "Mix", "—", "—", "—", "—"],
+    5:  ["Pre Gain", "Pre Freq", "Pre BW", "Pre HiCut", "Drive", "Feedback", "Post Gain", "Post Freq", "Post BW", "Post HiCut", "Model", "—"],
+    6:  ["B1 Gain", "B1 Freq", "B1 BW", "B2 Gain", "B2 Freq", "B2 BW", "B3 Gain", "B3 Freq", "B3 BW", "Gain", "—", "—"],
+    7:  ["Left Shift", "Right Shift", "Delay", "Feedback", "Mix", "—", "—", "—", "—", "—", "—", "—"],
+    8:  ["Bass", "Treble", "Width", "Balance", "Threshold", "Attack", "Release", "Gain", "—", "—", "—", "—"],
+    9:  ["Rate", "Depth", "Time", "Feedback", "Low Cut", "High Cut", "Mix", "Width", "—", "—", "—", "—"],
+    10: ["Gain", "Gate", "Rate", "Unvoiced", "Quality", "Bands", "Min Freq", "Max Freq", "Mod Exp", "Mod Ctr", "Mix", "—"],
+    11: ["Pre-Delay", "Room Size", "Decay", "Diffusion", "Buildup", "Mod", "LF Damp", "HF Damp", "Width", "Mix", "—", "—"],
+    12: ["Mode", "Wave", "Rate", "Depth", "Voices", "Spacing", "Pitch", "Feedback", "FB Damp", "Width", "Mix", "—"],
+    13: ["Carrier", "Freq", "Unison", "Detune", "Diode Fwd", "Diode Lin", "Low Cut", "High Cut", "Mix", "—", "—", "—"],
+    14: ["Type", "Param 1", "Param 2", "Param 3", "Param 4", "Param 5", "Param 6", "Param 7", "Param 8", "Param 9", "Param 10", "—"],
+    15: ["Drive", "Squash", "Bias", "LFO Wave", "LFO Rate", "LFO Depth", "Width", "Gain", "Mix", "—", "—", "—"],
+    16: ["30 Hz", "60 Hz", "120 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz", "Gain", "—"],
+    17: ["Mode", "B1 Freq", "B1 Res", "B1 Gain", "B2 Freq", "B2 Res", "B2 Gain", "B3 Freq", "B3 Res", "B3 Gain", "Gain", "Mix"],
+    18: ["Threshold", "Ratio", "Mix", "—", "—", "—", "—", "—", "—", "—", "—", "—"],
+    19: ["Drive", "Freq", "Tone", "Atten", "Mix", "—", "—", "—", "—", "—", "—", "—"],
+    20: ["BBD Type", "LFO1 Freq", "LFO1 Dpth", "LFO2 Freq", "LFO2 Dpth", "Clock", "Sat", "Gain", "Mix", "Width", "—", "—"],
+    21: ["Noise", "Center", "Offset 1", "Offset 2", "Feedback", "Tone", "Pan 2", "Pan 3", "Mix", "—", "—", "—"],
+    22: ["Mode", "Position", "Size", "Pitch", "Density", "Texture", "Spread", "Feedback", "Reverb", "Freeze", "Mix", "Quality"],
+    23: ["Drive", "Sat", "Bias", "Tone", "Speed", "Gap", "Spacing", "Hyst", "Wow", "Flutter", "Mix", "—"],
+    24: ["Threshold", "Speed", "HPF", "LPF", "Pitch", "Ring Mix", "Width", "Mix", "—", "—", "—", "—"],
+    25: ["Shape", "Drive", "Bias", "Low Cut", "High Cut", "Gain", "Mix", "—", "—", "—", "—", "—"],
+    26: ["Matrix", "M Gain", "S Gain", "M HP", "M LP", "S HP", "S LP", "Width", "Mix", "—", "—", "—"],
+    27: ["Decay", "Refl", "Spin", "Damp", "Mix", "Width", "—", "—", "—", "—", "—", "—"],
+    28: ["Bass Bst", "Sat", "Dull", "Bias", "Noise", "Sens", "Gain", "Mix", "—", "—", "—", "—"],
+}
+
+LFO_SHAPES = [
+    "Sine", "Tri", "Square", "Saw", "Noise",
+    "S&H", "Env", "Step", "MSEG", "Formula",
+]
+LFO_WAVE_KINDS = ("sine", "tri", "square", "saw_up", "sh", "sh", "tri", "square")
+
+
+def _norm_key(text):
+    return re.sub(r"[^a-z0-9]+", "", str(text or "").lower())
+
+
+def _enum_idx(zctrl, count):
+    if zctrl is None or count <= 1:
+        return 0
+    if hasattr(zctrl, "get_value2index"):
+        try:
+            idx = zctrl.get_value2index()
+            if idx is not None:
+                return max(0, min(count - 1, int(idx)))
+        except Exception:
+            pass
+    return max(0, min(count - 1, int(round(zctrl_norm(zctrl) * (count - 1)))))
+
+
+def _set_enum_idx(zctrl, idx, count):
+    if zctrl is None or count <= 1:
+        return
+    idx = max(0, min(count - 1, int(idx)))
+    ticks = getattr(zctrl, "ticks", None)
+    if ticks and idx < len(ticks):
+        try:
+            zctrl.set_value(ticks[idx], send=True)
+            return
+        except Exception:
+            pass
+    set_zctrl_norm(zctrl, idx / float(count - 1))
+
+
+def _fmt_surge_cutoff(zctrl):
+    n = zctrl_norm(zctrl)
+    hz = 13.75 * (2.0 ** (n * 10.2))
+    if hz >= 1000.0:
+        return f"{hz / 1000.0:.2f}k" if hz < 10000.0 else f"{hz / 1000.0:.1f}k"
+    return f"{int(round(hz))}Hz"
+
+
+def _fmt_pct(zctrl):
+    return f"{int(round(zctrl_norm(zctrl) * 100))}%"
+
+
+def _fmt_bipolar_pct(zctrl):
+    v = int(round((zctrl_norm(zctrl) - 0.5) * 200))
+    return f"{v:+d}%" if v != 0 else "0%"
+
+
+def _filter_curve_mode(type_name):
+    t = str(type_name or "").upper()
+    if "HP" in t:
+        return "hp"
+    if "BP" in t:
+        return "bp"
+    if "NOTCH" in t or t.endswith(" N"):
+        return "notch"
+    return "lp"
+
+
+class zynthian_widget_surge_xt(ZynthianTouchWidget):
+    """Surge XT Hybrid Synth widget built on ZynthianTouchWidget."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.scene = 0  # 0 = Scene A (orange), 1 = Scene B (blue)
+        self.osc_idx = 0
+        self.lfo_idx = 0
+        self.slfo_idx = 0
+        self.fx_slot_idx = 0
+        self.eco_level = 0  # 0 = Off, 1 = ECO, 2 = ECO+
+        self._eco_backup = {}
+        self._ctrl_by_sym = {}
+        self._ctrl_by_norm = {}
+        self._apply_surge_palette()
+
+    def _apply_surge_palette(self):
+        accent = SURGE_BLUE if self.scene == 1 else SURGE_ORANGE
+        accent_hi = SURGE_BLUE_HI if self.scene == 1 else SURGE_ORANGE_HI
+        self.pal = {
+            "bg": "#0b0f16",
+            "panel": "#131a26",
+            "panel_hi": "#1e293b",
+            "bevel": "#27354c",
+            "lcd": "#070b11",
+            "border": "#2a374d",
+            "border_hi": "#526a8f",
+            "cap": "#2b394f",
+            "cap_hi": "#89a1c4",
+            "grid": "#1a2436",
+            "track": "#080c12",
+            "accent": accent,
+            "accent_hi": accent_hi,
+            "signal": SURGE_TEAL,
+            "amber": SURGE_ORANGE_HI,
+            "text": "#f2f5fa",
+            "text_sub": "#b4c2d6",
+            "dim": "#6e809b",
+            "warn": SURGE_ORANGE,
+            "error": "#f05a5a",
+        }
+
+    # ------------------------------------------------------------------
+    # Controller Resolution & Declarative Section Map
+    # ------------------------------------------------------------------
+
+    def _scene_prefix(self):
+        return "a" if self.scene == 0 else "b"
+
+    def _fx_slots(self):
+        """6 primary FX slots for current scene: Insert 1-2, Send 1-2, Global 1-2."""
+        if self.scene == 0:
+            return [
+                ("I1", "fx1"), ("I2", "fx2"),
+                ("S1", "fx5"), ("S2", "fx6"),
+                ("G1", "fx7"), ("G2", "fx8"),
+            ]
+        return [
+            ("I1", "fx3"), ("I2", "fx4"),
+            ("S1", "fx5"), ("S2", "fx6"),
+            ("G1", "fx7"), ("G2", "fx8"),
+        ]
+
+    def _index_controllers(self):
+        self._ctrl_by_sym = {}
+        self._ctrl_by_norm = {}
+        if not self.processor:
+            return
+        cdict = getattr(self.processor, "controllers_dict", None) or {}
+        for sym, z in cdict.items():
+            if z is None:
+                continue
+            self._ctrl_by_sym[sym] = z
+            self._ctrl_by_norm[_norm_key(sym)] = z
+            for attr in ("symbol", "name", "short_name"):
+                v = getattr(z, attr, None)
+                if v:
+                    self._ctrl_by_norm.setdefault(_norm_key(v), z)
+
+    def _get_zctrl(self, raw_key):
+        key = raw_key.replace("{s}", self._scene_prefix())
+        for cand in ("surge_xt_" + key, key):
+            z = self._ctrl_by_sym.get(cand)
+            if z is not None:
+                return z
+        for cand in ("surge_xt_" + key, key):
+            z = self._ctrl_by_norm.get(_norm_key(cand))
+            if z is not None:
+                return z
+        return None
+
+    def _osc_type_idx(self, oi):
+        return _enum_idx(self._get_zctrl(f"{{s}}_osc{oi}_type"), len(OSC_TYPES))
+
+    def _osc_param_names(self, oi):
+        return OSC_PARAM_NAMES.get(self._osc_type_idx(oi), OSC_PARAM_NAMES[0])
+
+    def _fx_type_idx(self, fx_key):
+        return _enum_idx(self._get_zctrl(f"{fx_key}_type"), len(FX_TYPES))
+
+    def _fx_param_names(self, fx_key):
+        return FX_PARAM_NAMES.get(self._fx_type_idx(fx_key), FX_PARAM_NAMES[0])
+
+    def _sync_fx_short_names(self, fx_key, slot_lbl):
+        pnames = self._fx_param_names(fx_key)
+        for i in range(12):
+            zp = self._get_zctrl(f"{fx_key}_p{i}")
+            if zp is not None:
+                pn = pnames[i] if i < len(pnames) and pnames[i] != "—" else f"P{i + 1}"
+                zp.short_name = f"{slot_lbl} {pn}"
+
+    def _resolve_items(self, items):
+        sc_tag = "A" if self.scene == 0 else "B"
+        ctrls = []
+        for raw_key, short_lbl in items:
+            z = self._get_zctrl(raw_key)
+            if z is not None:
+                z.short_name = f"{sc_tag}:{short_lbl}" if "{s}" in raw_key else short_lbl
+                ctrls.append(z)
+        return ctrls
+
+    def _is_other_scene_ctrl(self, sym):
+        """Return True if controller belongs exclusively to the inactive scene."""
+        s = str(sym or "").lower()
+        if s.startswith("surge_xt_"):
+            s = s[9:]
+        other = "b_" if self.scene == 0 else "a_"
+        if s.startswith(other):
+            return True
+        other_fx = ("fx3_", "fx4_", "fx11_", "fx12_") if self.scene == 0 else ("fx1_", "fx2_", "fx9_", "fx10_")
+        return any(s.startswith(pfx) for pfx in other_fx)
+
+    def _build_lfo_subs(self, prefix_sec, base_idx, tag_prefix):
+        subs = []
+        for i in range(6):
+            lkey = f"lfo{base_idx + i}"
+            ltag = f"{tag_prefix}{i + 1}"
+            subs.append(
+                TouchSubpage(
+                    title=f"{prefix_sec}: {ltag} Wave",
+                    label=f"{ltag} Wave",
+                    controls=self._resolve_items([
+                        (f"{{s}}_{lkey}_shape", f"{ltag} Shape"),
+                        (f"{{s}}_{lkey}_rate", f"{ltag} Rate"),
+                        (f"{{s}}_{lkey}_magnitude", f"{ltag} Depth"),
+                        (f"{{s}}_{lkey}_deform", f"{ltag} Deform"),
+                    ]),
+                    meta={"section": prefix_sec, "lfo_local": i, "bank": 0},
+                )
+            )
+            subs.append(
+                TouchSubpage(
+                    title=f"{prefix_sec}: {ltag} Trig",
+                    label=f"{ltag} Trig",
+                    controls=self._resolve_items([
+                        (f"{{s}}_{lkey}_phase", f"{ltag} Phase"),
+                        (f"{{s}}_{lkey}_delay", f"{ltag} Delay"),
+                        (f"{{s}}_{lkey}_trigmode", f"{ltag} Trig"),
+                        (f"{{s}}_{lkey}_unipolar", f"{ltag} Polar"),
+                    ]),
+                    meta={"section": prefix_sec, "lfo_local": i, "bank": 1},
+                )
+            )
+            subs.append(
+                TouchSubpage(
+                    title=f"{prefix_sec}: {ltag} Env",
+                    label=f"{ltag} Env",
+                    controls=self._resolve_items([
+                        (f"{{s}}_{lkey}_attack", f"{ltag} Atk"),
+                        (f"{{s}}_{lkey}_hold", f"{ltag} Hold"),
+                        (f"{{s}}_{lkey}_decay", f"{ltag} Dec"),
+                        (f"{{s}}_{lkey}_release", f"{ltag} Rel"),
+                    ]),
+                    meta={"section": prefix_sec, "lfo_local": i, "bank": 2},
+                )
+            )
+        return subs
+
+    def _build_sections(self):
+        macro_subs = [
+            TouchSubpage(
+                title="Macro: M 1-4",
+                label="M 1-4",
+                controls=self._resolve_items([(f"macro_{i}", f"Macro {i + 1}") for i in range(4)]),
+                meta={"section": "Macro", "bank": 0},
+            ),
+            TouchSubpage(
+                title="Macro: M 5-8",
+                label="M 5-8",
+                controls=self._resolve_items([(f"macro_{i}", f"Macro {i + 1}") for i in range(4, 8)]),
+                meta={"section": "Macro", "bank": 1},
+            ),
+            TouchSubpage(
+                title="Macro: Play",
+                label="Play",
+                controls=self._resolve_items([
+                    ("{s}_polymode", "PlayMode"),
+                    ("{s}_pitch", "Pitch"),
+                    ("{s}_portamento", "Glide"),
+                    ("{s}_pbrange_up", "PB Up"),
+                ]),
+                meta={"section": "Macro", "bank": 2},
+            ),
+            TouchSubpage(
+                title="Macro: Voice",
+                label="Voice",
+                controls=self._resolve_items([
+                    ("{s}_drift", "Drift"),
+                    ("{s}_vca_level", "VCA Gain"),
+                    ("{s}_vca_velsense", "Vel>VCA"),
+                    ("{s}_ktrkroot", "Key Root"),
+                ]),
+                meta={"section": "Macro", "bank": 3},
+            ),
+            TouchSubpage(
+                title="Macro: Global",
+                label="Global",
+                controls=self._resolve_items([
+                    ("scenemode", "Scn Mode"),
+                    ("polylimit", "Poly Lim"),
+                    ("character", "Character"),
+                    ("fx_bypass", "FX Byp"),
+                ]),
+                meta={"section": "Macro", "bank": 4},
+            ),
+        ]
+
+        osc_subs = []
+        for oi in range(1, 4):
+            pnames = self._osc_param_names(oi)
+            osc_subs.append(
+                TouchSubpage(
+                    title=f"Osc: O{oi} Shape",
+                    label=f"O{oi} Shape",
+                    controls=self._resolve_items([
+                        (f"{{s}}_osc{oi}_type", f"O{oi} Type"),
+                        (f"{{s}}_osc{oi}_param0", f"O{oi} {pnames[0]}"),
+                        (f"{{s}}_osc{oi}_param1", f"O{oi} {pnames[1]}"),
+                        (f"{{s}}_osc{oi}_param2", f"O{oi} {pnames[2]}"),
+                    ]),
+                    meta={"section": "Osc", "osc": oi - 1, "bank": 0},
+                )
+            )
+            osc_subs.append(
+                TouchSubpage(
+                    title=f"Osc: O{oi} Pitch",
+                    label=f"O{oi} Pitch",
+                    controls=self._resolve_items([
+                        (f"{{s}}_osc{oi}_octave", f"O{oi} Oct"),
+                        (f"{{s}}_osc{oi}_pitch", f"O{oi} Pitch"),
+                        (f"{{s}}_osc{oi}_param5", f"O{oi} {pnames[5]}"),
+                        (f"{{s}}_osc{oi}_param6", f"O{oi} {pnames[6]}"),
+                    ]),
+                    meta={"section": "Osc", "osc": oi - 1, "bank": 1},
+                )
+            )
+            osc_subs.append(
+                TouchSubpage(
+                    title=f"Osc: O{oi} Extra",
+                    label=f"O{oi} Extra",
+                    controls=self._resolve_items([
+                        (f"{{s}}_osc{oi}_param3", f"O{oi} {pnames[3]}"),
+                        (f"{{s}}_osc{oi}_param4", f"O{oi} {pnames[4]}"),
+                        (f"{{s}}_osc{oi}_keytrack", f"O{oi} KeyTrk"),
+                        (f"{{s}}_osc{oi}_retrigger", f"O{oi} Retrig"),
+                    ]),
+                    meta={"section": "Osc", "osc": oi - 1, "bank": 2},
+                )
+            )
+
+        flt_subs = [
+            TouchSubpage(
+                title="Flt: F1",
+                label="Filter 1",
+                controls=self._resolve_items([
+                    ("{s}_filter1_cutoff", "F1 Cutoff"),
+                    ("{s}_filter1_resonance", "F1 Reso"),
+                    ("{s}_filter1_envmod", "F1 EnvMod"),
+                    ("{s}_filter1_keytrack", "F1 KeyTrk"),
+                ]),
+                meta={"section": "Flt", "bank": 0},
+            ),
+            TouchSubpage(
+                title="Flt: F2",
+                label="Filter 2",
+                controls=self._resolve_items([
+                    ("{s}_filter2_cutoff", "F2 Cutoff"),
+                    ("{s}_filter2_resonance", "F2 Reso"),
+                    ("{s}_filter2_envmod", "F2 EnvMod"),
+                    ("{s}_filter2_keytrack", "F2 KeyTrk"),
+                ]),
+                meta={"section": "Flt", "bank": 1},
+            ),
+            TouchSubpage(
+                title="Flt: Route",
+                label="Route/WS",
+                controls=self._resolve_items([
+                    ("{s}_fb_config", "F Config"),
+                    ("{s}_f_balance", "F Balance"),
+                    ("{s}_ws_drive", "WS Drive"),
+                    ("{s}_ws_type", "WS Type"),
+                ]),
+                meta={"section": "Flt", "bank": 2},
+            ),
+            TouchSubpage(
+                title="Flt: HP/FB",
+                label="HP / FB",
+                controls=self._resolve_items([
+                    ("{s}_f2_cf_is_offset", "F2 Offset"),
+                    ("{s}_f2_link_resonance", "F2 Link"),
+                    ("{s}_feedback", "Feedback"),
+                    ("{s}_lowcut", "Highpass"),
+                ]),
+                meta={"section": "Flt", "bank": 3},
+            ),
+        ]
+
+        env_subs = [
+            TouchSubpage(
+                title="Env: Amp ADSR",
+                label="Amp ADSR",
+                controls=self._resolve_items([
+                    ("{s}_env1_attack", "Amp Atk"),
+                    ("{s}_env1_decay", "Amp Dec"),
+                    ("{s}_env1_sustain", "Amp Sus"),
+                    ("{s}_env1_release", "Amp Rel"),
+                ]),
+                meta={"section": "Env", "env": 1, "bank": 0},
+            ),
+            TouchSubpage(
+                title="Env: Amp Shape",
+                label="Amp Shape",
+                controls=self._resolve_items([
+                    ("{s}_env1_attack_shape", "Atk Curv"),
+                    ("{s}_env1_decay_shape", "Dec Curv"),
+                    ("{s}_env1_release_shape", "Rel Curv"),
+                    ("{s}_env1_mode", "Amp Mode"),
+                ]),
+                meta={"section": "Env", "env": 1, "bank": 1},
+            ),
+            TouchSubpage(
+                title="Env: Flt ADSR",
+                label="Flt ADSR",
+                controls=self._resolve_items([
+                    ("{s}_env2_attack", "Flt Atk"),
+                    ("{s}_env2_decay", "Flt Dec"),
+                    ("{s}_env2_sustain", "Flt Sus"),
+                    ("{s}_env2_release", "Flt Rel"),
+                ]),
+                meta={"section": "Env", "env": 2, "bank": 0},
+            ),
+            TouchSubpage(
+                title="Env: Flt Shape",
+                label="Flt Shape",
+                controls=self._resolve_items([
+                    ("{s}_env2_attack_shape", "Atk Curv"),
+                    ("{s}_env2_decay_shape", "Dec Curv"),
+                    ("{s}_env2_release_shape", "Rel Curv"),
+                    ("{s}_env2_mode", "Flt Mode"),
+                ]),
+                meta={"section": "Env", "env": 2, "bank": 1},
+            ),
+        ]
+
+        lfo_subs = self._build_lfo_subs("LFO", 0, "L")
+        slfo_subs = self._build_lfo_subs("SLFO", 6, "SL")
+
+        fx_subs = []
+        for idx, (slot_lbl, fx_key) in enumerate(self._fx_slots()):
+            pnames = self._fx_param_names(fx_key)
+            def _fxl(i, sl=slot_lbl, pn=pnames):
+                nm = pn[i] if i < len(pn) and pn[i] != "—" else f"P{i + 1}"
+                return f"{sl} {nm}"
+            fx_subs.append(
+                TouchSubpage(
+                    title=f"FX: {slot_lbl} P1-4",
+                    label=f"{slot_lbl} P1-4",
+                    controls=self._resolve_items([
+                        (f"{fx_key}_p0", _fxl(0)),
+                        (f"{fx_key}_p1", _fxl(1)),
+                        (f"{fx_key}_p2", _fxl(2)),
+                        (f"{fx_key}_p3", _fxl(3)),
+                    ]),
+                    meta={"section": "FX", "fx_idx": idx, "fx_key": fx_key, "bank": 0},
+                )
+            )
+            fx_subs.append(
+                TouchSubpage(
+                    title=f"FX: {slot_lbl} P5-8",
+                    label=f"{slot_lbl} P5-8",
+                    controls=self._resolve_items([
+                        (f"{fx_key}_p4", _fxl(4)),
+                        (f"{fx_key}_p5", _fxl(5)),
+                        (f"{fx_key}_p6", _fxl(6)),
+                        (f"{fx_key}_p7", _fxl(7)),
+                    ]),
+                    meta={"section": "FX", "fx_idx": idx, "fx_key": fx_key, "bank": 1},
+                )
+            )
+            fx_subs.append(
+                TouchSubpage(
+                    title=f"FX: {slot_lbl} P9-12",
+                    label=f"{slot_lbl} P9-12",
+                    controls=self._resolve_items([
+                        (f"{fx_key}_p8", _fxl(8)),
+                        (f"{fx_key}_p9", _fxl(9)),
+                        (f"{fx_key}_p10", _fxl(10)),
+                        (f"{fx_key}_p11", _fxl(11)),
+                    ]),
+                    meta={"section": "FX", "fx_idx": idx, "fx_key": fx_key, "bank": 2},
+                )
+            )
+
+        mix_subs = [
+            TouchSubpage(
+                title="Mix: Osc",
+                label="Osc Mix",
+                controls=self._resolve_items([
+                    ("{s}_level_o1", "Osc 1"),
+                    ("{s}_level_o2", "Osc 2"),
+                    ("{s}_level_o3", "Osc 3"),
+                    ("{s}_level_noise", "Noise"),
+                ]),
+                meta={"section": "Mix", "bank": 0},
+            ),
+            TouchSubpage(
+                title="Mix: FM/Ring",
+                label="FM / Ring",
+                controls=self._resolve_items([
+                    ("{s}_level_ring12", "Ring 1x2"),
+                    ("{s}_level_ring23", "Ring 2x3"),
+                    ("{s}_fm_depth", "FM Depth"),
+                    ("{s}_level_pfg", "PreFltGn"),
+                ]),
+                meta={"section": "Mix", "bank": 1},
+            ),
+            TouchSubpage(
+                title="Mix: Sends",
+                label="FX Sends",
+                controls=self._resolve_items([
+                    ("{s}_send_fx_1", "FX 1 Send"),
+                    ("{s}_send_fx_2", "FX 2 Send"),
+                    ("{s}_send_fx_3", "FX 3 Send"),
+                    ("{s}_send_fx_4", "FX 4 Send"),
+                ]),
+                meta={"section": "Mix", "bank": 2},
+            ),
+            TouchSubpage(
+                title="Mix: FX Ret",
+                label="FX Ret",
+                controls=self._resolve_items([
+                    ("volume_FX1", "FX 1 Ret"),
+                    ("volume_FX2", "FX 2 Ret"),
+                    ("volume_FX3", "FX 3 Ret"),
+                    ("volume_FX4", "FX 4 Ret"),
+                ]),
+                meta={"section": "Mix", "bank": 3},
+            ),
+            TouchSubpage(
+                title="Mix: Master",
+                label="Master",
+                controls=self._resolve_items([
+                    ("{s}_volume", "Scene Vol"),
+                    ("{s}_pan", "Scene Pan"),
+                    ("{s}_pan2", "Width"),
+                    ("volume", "Master"),
+                ]),
+                meta={"section": "Mix", "bank": 4},
+            ),
+        ]
+
+        sections = [
+            TouchSection("Macro", "", macro_subs),
+            TouchSection("Osc", "", osc_subs),
+            TouchSection("Flt", "", flt_subs),
+            TouchSection("Env", "", env_subs),
+            TouchSection("LFO", "", lfo_subs),
+            TouchSection("SLFO", "", slfo_subs),
+            TouchSection("FX", "", fx_subs),
+            TouchSection("Mix", "", mix_subs),
+        ]
+
+        # Build compact More section excluding inactive-scene duplicates and already-covered params
+        covered = set()
+        for sec in sections:
+            for sub in sec.subpages:
+                for z in sub.controls:
+                    covered.add(id(z))
+        # Also mark filter/fx type params accessed via steppers as covered
+        for extra_k in ("{s}_filter1_type", "{s}_filter2_type"):
+            z = self._get_zctrl(extra_k)
+            if z is not None:
+                covered.add(id(z))
+        for _, fx_k in self._fx_slots():
+            z = self._get_zctrl(f"{fx_k}_type")
+            if z is not None:
+                covered.add(id(z))
+
+        rem = []
+        cdict = getattr(self.processor, "controllers_dict", None) or {}
+        for sym, z in cdict.items():
+            if z is None or id(z) in covered:
+                continue
+            if self._is_other_scene_ctrl(sym):
+                continue
+            rem.append(z)
+        if rem:
+            more_subs = []
+            for i in range(0, len(rem), 4):
+                pnum = i // 4 + 1
+                more_subs.append(
+                    TouchSubpage(
+                        title=f"More {pnum}",
+                        label=f"More {pnum}",
+                        controls=rem[i : i + 4],
+                        meta={"fallback": True},
+                    )
+                )
+            sections.append(TouchSection("More", "", more_subs, is_fallback=True))
+        return sections
+
+    def set_touch_sections(
+        self,
+        sections,
+        include_remaining=True,
+        remaining_title="More",
+        refresh_host=True,
+    ):
+        # We already built our scene-filtered More section inside _build_sections()
+        return super().set_touch_sections(
+            sections,
+            include_remaining=False,
+            remaining_title=remaining_title,
+            refresh_host=refresh_host,
+        )
+
+    def on_processor_changed(self, processor):
+        self._index_controllers()
+
+    def build_sections(self):
+        return self._build_sections()
+
+    def on_page_selected(self, sec_idx, sub_idx, subpage):
+        osc = subpage.meta.get("osc")
+        if osc is not None:
+            self.osc_idx = osc
+        lfo_local = subpage.meta.get("lfo_local")
+        if lfo_local is not None:
+            if subpage.meta.get("section") == "SLFO":
+                self.slfo_idx = lfo_local
+            else:
+                self.lfo_idx = lfo_local
+        fx_idx = subpage.meta.get("fx_idx")
+        if fx_idx is not None:
+            self.fx_slot_idx = fx_idx
+
+    # ------------------------------------------------------------------
+    # Custom Actions (Scene A/B, Osc/Filter/FX Type Step, LFO Shape)
+    # ------------------------------------------------------------------
+
+    def _toggle_scene(self):
+        cur_title = self.active_page_title
+        self.scene = 1 - self.scene
+        self._apply_surge_palette()
+        self.set_touch_sections(self.build_sections())
+        if cur_title and cur_title in self._page_index_map:
+            self.select_page(cur_title)
+
+    def _step_osc_type(self, oi, delta):
+        z = self._get_zctrl(f"{{s}}_osc{oi}_type")
+        if z is None:
+            return
+        cur = _enum_idx(z, len(OSC_TYPES))
+        nxt = (cur + delta) % len(OSC_TYPES)
+        _set_enum_idx(z, nxt, len(OSC_TYPES))
+        pnames = OSC_PARAM_NAMES.get(nxt, OSC_PARAM_NAMES[0])
+        sc_tag = "A" if self.scene == 0 else "B"
+        for idx, pname in enumerate(pnames):
+            zp = self._get_zctrl(f"{{s}}_osc{oi}_param{idx}")
+            if zp is not None:
+                zp.short_name = f"{sc_tag}:O{oi} {pname}"
+
+    def _step_filter_type(self, fi, delta):
+        z = self._get_zctrl(f"{{s}}_filter{fi}_type")
+        if z is None:
+            return
+        cur = _enum_idx(z, len(FILTER_TYPES))
+        nxt = (cur + delta) % len(FILTER_TYPES)
+        _set_enum_idx(z, nxt, len(FILTER_TYPES))
+
+    def _step_fx_type(self, fx_key, delta):
+        z = self._get_zctrl(f"{fx_key}_type")
+        if z is None:
+            return
+        cur = _enum_idx(z, len(FX_TYPES))
+        nxt = (cur + delta) % len(FX_TYPES)
+        _set_enum_idx(z, nxt, len(FX_TYPES))
+        for sl, fk in self._fx_slots():
+            if fk == fx_key:
+                self._sync_fx_short_names(fx_key, sl)
+                break
+
+    def _toggle_eco(self):
+        """Cycle CPU-saving mode: Off -> ECO -> ECO+ -> Off (restores original values)."""
+        if self.eco_level >= 2:
+            for key, orig_val in self._eco_backup.items():
+                z = self._get_zctrl(key)
+                if z is not None:
+                    z.set_value(orig_val, send=True)
+            self._eco_backup.clear()
+            self.eco_level = 0
+            return
+
+        next_level = self.eco_level + 1
+        backup = dict(self._eco_backup)
+
+        def set_with_backup(key, norm_val):
+            z = self._get_zctrl(key)
+            if z is None:
+                return
+            cur_n = zctrl_norm(z)
+            if abs(cur_n - norm_val) > 1e-4:
+                if key not in backup:
+                    backup[key] = getattr(z, "value", cur_n)
+                set_zctrl_norm(z, norm_val)
+
+        # 1. Cap polyphony limit (Surge polylimit spans 2..64 voices)
+        poly_cap = 6 if next_level == 1 else 4
+        z_poly = self._get_zctrl("polylimit")
+        if z_poly is not None:
+            cur_voices = int(round(2 + zctrl_norm(z_poly) * 62))
+            if cur_voices > poly_cap:
+                set_with_backup("polylimit", (poly_cap - 2) / 62.0)
+
+        # 2. Trim unison voices (param6 on unison-capable oscillators)
+        unison_types = {0, 1, 2, 3, 4, 9, 10}
+        max_uni_norm = 0.15 if next_level == 1 else 0.0  # ~2-3 voices in ECO, 1 voice in ECO+
+        for sc in ("a", "b"):
+            for oi in (1, 2, 3):
+                zt = self._get_zctrl(f"{sc}_osc{oi}_type")
+                if _enum_idx(zt, len(OSC_TYPES)) in unison_types:
+                    zu = self._get_zctrl(f"{sc}_osc{oi}_param6")
+                    if zu is not None and zctrl_norm(zu) > max_uni_norm:
+                        set_with_backup(f"{sc}_osc{oi}_param6", max_uni_norm)
+
+        # 3. In ECO+, bypass internal FX chain for maximum CPU savings
+        if next_level >= 2:
+            z_byp = self._get_zctrl("fx_bypass")
+            if z_byp is not None and zctrl_norm(z_byp) < 0.5:
+                set_with_backup("fx_bypass", 1.0)
+
+        self._eco_backup = backup
+        self.eco_level = next_level
+
+    def on_custom_press(self, kind, payload, event):
+        if kind == "scene_toggle":
+            self._toggle_scene()
+            return True
+        if kind == "eco_toggle":
+            self._toggle_eco()
+            return True
+        if kind == "osc_type_step":
+            oi, delta = payload
+            self._step_osc_type(oi, delta)
+            return True
+        if kind == "flt_type_step":
+            fi, delta = payload
+            self._step_filter_type(fi, delta)
+            return True
+        if kind == "fx_type_step":
+            fx_key, delta = payload
+            self._step_fx_type(fx_key, delta)
+            return True
+        if kind == "lfo_shape_set":
+            lfo_global, idx = payload
+            z = self._get_zctrl(f"{{s}}_lfo{lfo_global}_shape")
+            _set_enum_idx(z, idx, len(LFO_SHAPES))
+            return True
+        return False
+
+    # ------------------------------------------------------------------
+    # Signature Surge XT Styled Controls (overrides ZynthianTouchWidget)
+    # ------------------------------------------------------------------
+
+    def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None):
+        """Hardware beveled Surge XT module panel with top highlight and LED rail."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        c.create_rectangle(
+            x0, y0, x1, y1,
+            fill=self.pal["panel"],
+            outline=self.pal["border_hi"] if active else self.pal["border"],
+            width=1,
+        )
+        # Subtle top bevel highlight
+        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
+        if active:
+            c.create_rectangle(x0 + 1, y0 + 2, x0 + 4, y1 - 2, fill=accent, outline="")
+
+    def _draw_lcd_value(self, x1, cy, text, max_w, fsz, accent=None):
+        """Surge XT recessed dark LCD readout box on the right of control headers."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        box_w = max(52.0, min(max_w, len(str(text)) * (fsz * 0.78) + 14.0))
+        box_h = max(18.0, fsz + 8.0)
+        bx0 = x1 - box_w
+        by0 = cy - box_h * 0.5
+        by1 = cy + box_h * 0.5
+        c.create_rectangle(bx0, by0, x1, by1, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        c.create_text(
+            (bx0 + x1) * 0.5, cy,
+            text=text,
+            fill=self.pal["text"],
+            font=self.fit_font(text, max(16, box_w - 6), fsz, bold=True),
+        )
+        return bx0
+
+    def _draw_surge_slider_cap(self, cx, cy, cap_h, accent):
+        """Signature Surge XT metallic slider cap with glowing center line."""
+        c = self.widget_canvas
+        hw = 7.0
+        hh = cap_h * 0.5
+        c.create_rectangle(
+            cx - hw, cy - hh, cx + hw, cy + hh,
+            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1,
+        )
+        # Inner beveled sheen
+        c.create_line(cx - hw + 1, cy - hh + 1, cx + hw - 1, cy - hh + 1, fill=self.pal["text_sub"], width=1)
+        # Center indicator groove in Surge accent
+        c.create_line(cx, cy - hh + 2, cx, cy + hh - 2, fill=accent, width=2)
+
+    def draw_slider(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+    ):
+        """Surge XT horizontal slider: beveled card, LCD readout, ticked groove & metallic cap."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+        pad = 12
+        h = max(36.0, y1 - y0)
+        track_h = max(10.0, min(14.0, h * 0.17))
+        block_h = 26.0 + 14.0 + track_h
+        top = y0 + max(8.0, (h - block_h) * 0.5)
+        text_y = top + 11.0
+
+        val_fsz = 12 if h >= 72 else 10
+        lbl_fsz = 11 if h >= 72 else 10
+        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(54.0, (x1 - x0) * 0.42), val_fsz, accent)
+        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 6))
+        c.create_text(
+            x0 + pad, text_y, text=lbl,
+            fill=self.pal["text_sub"], anchor="w",
+            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
+        )
+
+        tx0 = x0 + pad + 4
+        tx1 = x1 - pad - 4
+        ty0 = top + 32.0
+        ty1 = min(y1 - 12.0, ty0 + track_h)
+        cy = (ty0 + ty1) * 0.5
+
+        # Scale ticks along the groove (Surge XT style)
+        for k in range(1, 8):
+            gx = tx0 + (tx1 - tx0) * (k / 8.0)
+            c.create_line(gx, ty0 - 4, gx, ty0 - 1, fill=self.pal["border"], width=1)
+            c.create_line(gx, ty1 + 1, gx, ty1 + 4, fill=self.pal["border"], width=1)
+
+        # Recessed groove
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        fx1 = tx0 + (tx1 - tx0) * norm
+        if fx1 > tx0 + 2:
+            c.create_rectangle(tx0 + 1, ty0 + 1, fx1, ty1 - 1, fill=accent, outline="")
+            c.create_line(tx0 + 1, ty0 + 1, fx1, ty0 + 1, fill=self.pal["accent_hi"], width=1)
+
+        dnorm = self._default_norm(zctrl)
+        if dnorm is not None:
+            dx = tx0 + (tx1 - tx0) * dnorm
+            c.create_line(dx, ty0 - 5, dx, ty1 + 5, fill=self.pal["dim"], width=1)
+
+        thumb_x = max(tx0 + 6, min(tx1 - 6, fx1))
+        self._draw_surge_slider_cap(thumb_x, cy, track_h + 10.0, accent)
+
+        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
+
+    def draw_bipolar_slider(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+        center=0.5,
+    ):
+        """Surge XT center-zero bipolar slider with LCD readout and metallic cap."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+        pad = 12
+        h = max(36.0, y1 - y0)
+        track_h = max(10.0, min(14.0, h * 0.17))
+        block_h = 26.0 + 14.0 + track_h
+        top = y0 + max(8.0, (h - block_h) * 0.5)
+        text_y = top + 11.0
+
+        val_fsz = 12 if h >= 72 else 10
+        lbl_fsz = 11 if h >= 72 else 10
+        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(54.0, (x1 - x0) * 0.42), val_fsz, accent)
+        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 6))
+        c.create_text(
+            x0 + pad, text_y, text=lbl,
+            fill=self.pal["text_sub"], anchor="w",
+            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
+        )
+
+        tx0 = x0 + pad + 4
+        tx1 = x1 - pad - 4
+        ty0 = top + 32.0
+        ty1 = min(y1 - 12.0, ty0 + track_h)
+        cy = (ty0 + ty1) * 0.5
+
+        for k in range(1, 8):
+            gx = tx0 + (tx1 - tx0) * (k / 8.0)
+            c.create_line(gx, ty0 - 4, gx, ty0 - 1, fill=self.pal["border"], width=1)
+            c.create_line(gx, ty1 + 1, gx, ty1 + 4, fill=self.pal["border"], width=1)
+
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        cx = tx0 + (tx1 - tx0) * max(0.0, min(1.0, float(center)))
+        vx = tx0 + (tx1 - tx0) * norm
+        fx0, fx1 = (cx, vx) if vx >= cx else (vx, cx)
+        if fx1 - fx0 > 1.5:
+            c.create_rectangle(fx0, ty0 + 1, fx1, ty1 - 1, fill=accent, outline="")
+            c.create_line(fx0, ty0 + 1, fx1, ty0 + 1, fill=self.pal["accent_hi"], width=1)
+        c.create_line(cx, ty0 - 6, cx, ty1 + 6, fill=self.pal["text_sub"], width=1)
+
+        thumb_x = max(tx0 + 6, min(tx1 - 6, vx))
+        self._draw_surge_slider_cap(thumb_x, cy, track_h + 10.0, accent)
+
+        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
+
+    def draw_vfader(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        zctrl,
+        label=None,
+        accent=None,
+        enc_idx=None,
+        fmt=None,
+    ):
+        """Surge XT mixer vertical fader with scale ticks, metallic cap & LCD readout."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        val_txt = format_zctrl_value(zctrl, fmt=fmt)
+        norm = zctrl_norm(zctrl)
+
+        active = enc_idx is not None
+        self._draw_surge_card(x0, y0, x1, y1, active=False, accent=accent)
+        if active:
+            c.create_rectangle(x0 + 2, y0 + 1, x1 - 2, y0 + 4, fill=accent, outline="")
+
+        cx = (x0 + x1) * 0.5
+        inner_w = max(18, x1 - x0 - 8)
+        c.create_text(
+            cx, y0 + 16, text=lbl,
+            fill=self.pal["text"] if active else self.pal["text_sub"],
+            font=self.fit_font(lbl, inner_w, 11, bold=True),
+        )
+
+        ty0 = y0 + 30
+        ty1 = y1 - 32
+        slot_w = max(10.0, min(14.0, (x1 - x0) * 0.24))
+        tx0 = cx - slot_w * 0.5
+        tx1 = cx + slot_w * 0.5
+
+        for k in range(1, 8):
+            gy = ty1 - (ty1 - ty0) * (k / 8.0)
+            tlen = 7 if k == 4 else 4
+            c.create_line(tx0 - tlen - 2, gy, tx0 - 2, gy, fill=self.pal["border"], width=1)
+            c.create_line(tx1 + 2, gy, tx1 + tlen + 2, gy, fill=self.pal["border"], width=1)
+
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        fy0 = ty1 - (ty1 - ty0) * norm
+        if ty1 > fy0 + 2:
+            c.create_rectangle(tx0 + 1, fy0, tx1 - 1, ty1 - 1, fill=accent, outline="")
+
+        # Surge XT horizontal fader cap
+        cap_y = max(ty0 + 6, min(ty1 - 6, fy0))
+        cap_hw = min((x1 - x0) * 0.32, slot_w * 0.5 + 10.0)
+        cap_hh = 6.0
+        c.create_rectangle(
+            cx - cap_hw, cap_y - cap_hh, cx + cap_hw, cap_y + cap_hh,
+            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1,
+        )
+        c.create_line(cx - cap_hw + 2, cap_y, cx + cap_hw - 2, cap_y, fill=accent, width=2)
+
+        # Bottom LCD readout
+        lcd_x0 = x0 + 6
+        lcd_x1 = x1 - 6
+        c.create_rectangle(lcd_x0, y1 - 24, lcd_x1, y1 - 5, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        c.create_text(
+            cx, y1 - 14.5, text=val_txt,
+            fill=self.pal["text"] if active else self.pal["text_sub"],
+            font=self.fit_font(val_txt, max(16, lcd_x1 - lcd_x0 - 4), 10, bold=True),
+        )
+
+        self.add_hitbox(x0, y0, x1, y1, "vfader", {"zctrl": zctrl, "y0": ty0, "y1": ty1})
+
+    def draw_toggle(self, x0, y0, x1, y1, zctrl, label=None, accent=None, enc_idx=None):
+        """Surge XT hardware LED toggle switch."""
+        c = self.widget_canvas
+        accent = accent or self.pal["accent"]
+        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
+        is_on = zctrl_norm(zctrl) >= 0.5
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+
+        pad = 12
+        cy = (y0 + y1) * 0.5
+        # LED indicator pill on right
+        pill_w = min(74.0, (x1 - x0) * 0.34)
+        pill_h = min(32.0, (y1 - y0) * 0.52)
+        px0 = x1 - pad - pill_w
+        px1 = x1 - pad
+        py0 = cy - pill_h * 0.5
+        py1 = cy + pill_h * 0.5
+        c.create_rectangle(
+            px0, py0, px1, py1,
+            fill=mix_hex(accent, self.pal["panel"], 0.72) if is_on else self.pal["lcd"],
+            outline=accent if is_on else self.pal["border"],
+            width=1,
+        )
+        if is_on:
+            c.create_rectangle(px0 + 3, py1 - 3, px1 - 3, py1, fill=accent, outline="")
+        c.create_text(
+            (px0 + px1) * 0.5, cy,
+            text="ON" if is_on else "OFF",
+            fill=self.pal["text"] if is_on else self.pal["dim"],
+            font=self.fit_font("OFF", pill_w - 8, 11, bold=True),
+        )
+        c.create_text(
+            x0 + pad, cy, text=lbl,
+            fill=self.pal["text"] if is_on else self.pal["text_sub"],
+            anchor="w",
+            font=self.fit_font(lbl, max(24, px0 - (x0 + pad + 8)), 12, bold=True),
+        )
+        self.add_hitbox(x0, y0, x1, y1, "toggle", {"zctrl": zctrl})
+
+    # ------------------------------------------------------------------
+    # Layout & Rendering
+    # ------------------------------------------------------------------
+
+    def state_snapshot(self):
+        oi = self.osc_idx + 1
+        _, fx_k = self._fx_slots()[min(self.fx_slot_idx, len(self._fx_slots()) - 1)]
+        return (
+            super().state_snapshot(),
+            self.scene,
+            self.eco_level,
+            self.osc_idx,
+            self.lfo_idx,
+            self.slfo_idx,
+            self.fx_slot_idx,
+            self._osc_type_idx(oi),
+            _enum_idx(self._get_zctrl("{s}_filter1_type"), len(FILTER_TYPES)),
+            _enum_idx(self._get_zctrl("{s}_filter2_type"), len(FILTER_TYPES)),
+            _enum_idx(self._get_zctrl(f"{fx_k}_type"), len(FX_TYPES)),
+        )
+
+    def header_height(self):
+        h = max(1, int(self.height))
+        return max(46, min(56, int(h * 0.135)))
+
+    def _subbar_height(self):
+        h = max(1, int(self.height))
+        return max(40, min(48, int(h * 0.11)))
+
+    def draw_frame(self):
+        w, h = self.width, self.height
+        if w < 80 or h < 60:
+            return
+        pad = 6
+        gap = 5
+        hdr_h = self.header_height()
+        sc_lbl = "A" if self.scene == 0 else "B"
+        sc_col = SURGE_ORANGE if self.scene == 0 else SURGE_BLUE
+        eco_lbl = "ECO+" if self.eco_level >= 2 else "ECO"
+        eco_active = self.eco_level > 0
+        eco_col = SURGE_ORANGE_HI if self.eco_level >= 2 else (SURGE_TEAL if self.eco_level == 1 else self.pal["border"])
+        self.draw_header_tabs(
+            pad,
+            pad,
+            w - pad,
+            pad + hdr_h,
+            left_slot=(42, sc_lbl, True, sc_col, "scene_toggle", None),
+            right_slot=(54, eco_lbl, eco_active, eco_col, "eco_toggle", None),
+            gap=3,
+        )
+        body_y0 = pad + hdr_h + gap
+        if self.is_fallback_page:
+            self.draw_fallback_page(pad, body_y0, w - pad, h - pad)
+        else:
+            self.draw_custom_body(pad, body_y0, w - pad, h - pad)
+
+    def draw_custom_body(self, x0, y0, x1, y1):
+        if not (0 <= self.active_section_idx < len(self._sections)):
+            self.draw_fallback_page(x0, y0, x1, y1)
+            return
+        sec = self._sections[self.active_section_idx]
+        accent = self.pal["accent"]
+        gap = 6
+        sub_h = self._subbar_height()
+
+        if sec.title == "Osc":
+            self._draw_osc_body(x0, y0, x1, y1, accent, sub_h, gap)
+        elif sec.title == "Flt" and self.active_subpage_idx in (0, 1):
+            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
+            self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent, self.active_subpage_idx + 1)
+        elif sec.title == "Env":
+            self._draw_env_body(x0, y0, x1, y1, accent, sub_h, gap)
+        elif sec.title == "LFO":
+            self._draw_lfo_body(x0, y0, x1, y1, accent, sub_h, gap, "LFO", 0, "L", self.lfo_idx)
+        elif sec.title == "SLFO":
+            self._draw_lfo_body(x0, y0, x1, y1, accent, sub_h, gap, "SLFO", 6, "SL", self.slfo_idx)
+        elif sec.title == "FX":
+            self._draw_fx_body(x0, y0, x1, y1, accent, sub_h, gap)
+        elif sec.title == "Mix" and self.active_subpage_idx in (0, 2, 3, 4):
+            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
+            self._draw_mix_faders(x0, y0 + sub_h + gap, x1, y1, accent)
+        else:
+            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
+            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+
+    def _draw_segmented_pair_bar(self, x0, y0, x1, y1, accent, left_items, right_items, right_frac=0.38):
+        c = self.widget_canvas
+        gap = 4
+        right_w = max(144, int((x1 - x0) * right_frac))
+        left_x1 = x1 - right_w - 8
+        fsz = max(11, min(14, int((y1 - y0) * 0.32)))
+
+        c.create_rectangle(x0, y0, left_x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        n_l = max(1, len(left_items))
+        lw = (left_x1 - x0 - 4 - gap * (n_l - 1)) / float(n_l)
+        for i, (lbl, sel, page_title) in enumerate(left_items):
+            bx0 = x0 + 2 + i * (lw + gap)
+            bx1 = bx0 + lw
+            if sel:
+                c.create_rectangle(bx0, y0 + 2, bx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(bx0 + 3, y1 - 4, bx1 - 3, y1 - 2, fill=accent, outline="")
+            c.create_text(
+                (bx0 + bx1) * 0.5, (y0 + y1) * 0.5, text=lbl,
+                fill=self.pal["text"] if sel else self.pal["dim"],
+                font=self.fit_font(lbl, lw - 4, fsz, bold=sel),
+            )
+            self.add_hitbox(bx0, y0, bx1, y1, "subpage", page_title)
+
+        rx0 = x1 - right_w
+        c.create_rectangle(rx0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        n_r = max(1, len(right_items))
+        rw = (right_w - 4 - gap * (n_r - 1)) / float(n_r)
+        for i, (lbl, sel, page_title) in enumerate(right_items):
+            mx0 = rx0 + 2 + i * (rw + gap)
+            mx1 = mx0 + rw
+            if sel:
+                c.create_rectangle(mx0, y0 + 2, mx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(mx0 + 3, y1 - 4, mx1 - 3, y1 - 2, fill=accent, outline="")
+            c.create_text(
+                (mx0 + mx1) * 0.5, (y0 + y1) * 0.5, text=lbl,
+                fill=self.pal["text"] if sel else self.pal["dim"],
+                font=self.fit_font(lbl, rw - 4, fsz, bold=sel),
+            )
+            self.add_hitbox(mx0, y0, mx1, y1, "subpage", page_title)
+
+    # ------------------------------------------------------------------
+    # Oscillator Tab
+    # ------------------------------------------------------------------
+
+    def _draw_osc_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+        oi = self.osc_idx + 1
+        banks = ("Shape", "Pitch", "Extra")
+        cur_bank = "Shape"
+        for b in banks:
+            if self.active_page_title.endswith(f" {b}"):
+                cur_bank = b
+                break
+        left_items = [(f"OSC {i}", i == oi, f"Osc: O{i} {cur_bank}") for i in range(1, 4)]
+        right_items = [(b, b == cur_bank, f"Osc: O{oi} {b}") for b in banks]
+        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.45)
+
+        by0 = y0 + sub_h + gap
+        if cur_bank != "Shape":
+            self.draw_control_grid(x0, by0, x1, y1, accent=accent)
+            return
+
+        c = self.widget_canvas
+        t_idx = self._osc_type_idx(oi)
+        t_name = OSC_TYPES[t_idx]
+        pnames = OSC_PARAM_NAMES.get(t_idx, OSC_PARAM_NAMES[0])
+
+        top_h = max(100.0, (y1 - by0) * 0.48)
+        mid_x = x0 + (x1 - x0) * 0.48
+
+        nav_h = 40
+        btn_w = 44
+        self.draw_pill(x0, by0, x0 + btn_w, by0 + nav_h, "◀", False, accent, "osc_type_step", (oi, -1))
+        self.draw_pill(mid_x - btn_w, by0, mid_x, by0 + nav_h, "▶", False, accent, "osc_type_step", (oi, 1))
+        c.create_rectangle(
+            x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h,
+            fill=self.pal["lcd"], outline=accent, width=1,
+        )
+        c.create_text(
+            (x0 + mid_x) * 0.5, by0 + nav_h * 0.5,
+            text=f"O{oi}: {t_name}",
+            fill=accent,
+            font=self.fit_font(f"O{oi}: {t_name}", mid_x - x0 - 2 * btn_w - 14, 13, bold=True),
+        )
+
+        self.draw_slider(
+            x0, by0 + nav_h + gap, mid_x, by0 + top_h,
+            self._get_zctrl(f"{{s}}_osc{oi}_param0"),
+            label=pnames[0], accent=accent, enc_idx=1,
+        )
+
+        self._draw_osc_wave(mid_x + gap, by0, x1, by0 + top_h, oi, t_idx, accent)
+
+        row2_y0 = by0 + top_h + gap
+        hw = (x1 - x0 - gap) * 0.5
+        self.draw_slider(
+            x0, row2_y0, x0 + hw, y1,
+            self._get_zctrl(f"{{s}}_osc{oi}_param1"),
+            label=pnames[1], accent=accent, enc_idx=2,
+        )
+        self.draw_slider(
+            x0 + hw + gap, row2_y0, x1, y1,
+            self._get_zctrl(f"{{s}}_osc{oi}_param2"),
+            label=pnames[2], accent=accent, enc_idx=3,
+        )
+
+    def _draw_osc_wave(self, x0, y0, x1, y1, oi, t_idx, accent):
+        c = self.widget_canvas
+        c.create_rectangle(x0, y0, x1, y1, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        mid_y = (y0 + y1) * 0.5
+        c.create_line(x0 + 2, mid_y, x1 - 2, mid_y, fill=self.pal["grid"], width=1)
+        for i in (1, 2, 3):
+            gx = x0 + (x1 - x0) * i / 4.0
+            c.create_line(gx, y0 + 2, gx, y1 - 2, fill=self.pal["grid"], width=1)
+
+        p0 = zctrl_norm(self._get_zctrl(f"{{s}}_osc{oi}_param0"))
+        p1 = zctrl_norm(self._get_zctrl(f"{{s}}_osc{oi}_param1"))
+        p2 = zctrl_norm(self._get_zctrl(f"{{s}}_osc{oi}_param2"))
+
+        pad_x, pad_y = 10.0, 12.0
+        w = max(20.0, (x1 - x0) - 2 * pad_x)
+        amp = max(10.0, (y1 - y0) * 0.5 - pad_y)
+        n_pts = 64
+        pts = []
+        for i in range(n_pts + 1):
+            t = i / float(n_pts)
+            ph = t * 2.0 * math.pi * 2.0
+            if t_idx == 0:
+                saw = 1.0 - 2.0 * ((t * 2.0) % 1.0)
+                pw = 0.15 + 0.7 * p1
+                sqr = 1.0 if ((t * 2.0) % 1.0) < pw else -1.0
+                y = saw * (1.0 - p0) + sqr * p0
+            elif t_idx == 1:
+                saw = 1.0 - 2.0 * ((t * 2.0) % 1.0)
+                sqr = 1.0 if ((t * 2.0) % 1.0) < 0.5 else -1.0
+                tri = 1.0 - 4.0 * abs(((t * 2.0) % 1.0) - 0.5)
+                y = (saw * p0 + sqr * p1 + tri * p2) / max(0.6, p0 + p1 + p2)
+            elif t_idx in (4, 5, 6):
+                mod_idx = (p0 + p1) * 2.5
+                ratio = 1.0 + round(p2 * 3.0)
+                y = math.sin(ph + mod_idx * math.sin(ph * ratio))
+            elif t_idx in (9, 10):
+                step = int(t * (8 + int(p0 * 16)))
+                y = math.sin(step * 12.9898) * 43758.5453
+                y = (y - math.floor(y)) * 2.0 - 1.0
+            else:
+                y = (
+                    0.65 * math.sin(ph + p0 * 2.0 * math.sin(ph))
+                    + 0.35 * math.sin(ph * (2.0 + p1 * 3.0) + p2 * math.pi)
+                )
+            y = max(-1.0, min(1.0, y))
+            pts.extend([x0 + pad_x + t * w, mid_y - y * amp])
+
+        poly = [x0 + pad_x, mid_y] + pts + [x0 + pad_x + w, mid_y]
+        c.create_polygon(*poly, fill=mix_hex(accent, self.pal["lcd"], 0.78), outline="")
+        c.create_line(*pts, fill=accent, width=2.2)
+
+    # ------------------------------------------------------------------
+    # Filter Tab
+    # ------------------------------------------------------------------
+
+    def _draw_filter_body(self, x0, y0, x1, y1, accent, fi):
+        c = self.widget_canvas
+        gap = 8
+        mid_x = x0 + (x1 - x0) * 0.56
+
+        nav_h = 40
+        btn_w = 44
+        z_ft = self._get_zctrl(f"{{s}}_filter{fi}_type")
+        f_idx = _enum_idx(z_ft, len(FILTER_TYPES))
+        f_name = FILTER_TYPES[f_idx]
+        self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "flt_type_step", (fi, -1))
+        self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "flt_type_step", (fi, 1))
+        c.create_rectangle(
+            x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
+            fill=self.pal["lcd"], outline=accent, width=1,
+        )
+        c.create_text(
+            (x0 + mid_x) * 0.5, y0 + nav_h * 0.5,
+            text=f"F{fi}: {f_name}",
+            fill=accent,
+            font=self.fit_font(f"F{fi}: {f_name}", mid_x - x0 - 2 * btn_w - 14, 12, bold=True),
+        )
+
+        z_cut = self._get_zctrl(f"{{s}}_filter{fi}_cutoff")
+        z_res = self._get_zctrl(f"{{s}}_filter{fi}_resonance")
+        self.draw_filter_curve(
+            x0, y0 + nav_h + 6, mid_x, y1,
+            z_cut, z_res,
+            mode=_filter_curve_mode(f_name),
+            label_cut="Cutoff",
+            label_res="Res",
+            accent=accent,
+            fmt_cut=_fmt_surge_cutoff,
+            fmt_res=_fmt_pct,
+        )
+
+        rx0 = mid_x + gap
+        rh = (y1 - y0 - gap) * 0.5
+        self.draw_bipolar_slider(
+            rx0, y0, x1, y0 + rh,
+            self._get_zctrl(f"{{s}}_filter{fi}_envmod"),
+            label=f"F{fi} EnvMod", accent=accent, enc_idx=2, fmt=_fmt_bipolar_pct,
+        )
+        self.draw_slider(
+            rx0, y0 + rh + gap, x1, y1,
+            self._get_zctrl(f"{{s}}_filter{fi}_keytrack"),
+            label=f"F{fi} KeyTrk", accent=accent, enc_idx=3, fmt=_fmt_pct,
+        )
+
+    # ------------------------------------------------------------------
+    # Envelope Tab
+    # ------------------------------------------------------------------
+
+    def _draw_env_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+        c = self.widget_canvas
+        is_flt = "Flt" in self.active_page_title
+        is_shape = "Shape" in self.active_page_title
+        env_num = 2 if is_flt else 1
+        cur_mode = "Shape" if is_shape else "ADSR"
+        cur_target = "Flt" if is_flt else "Amp"
+
+        left_items = [
+            ("AMP ENV", not is_flt, f"Env: Amp {cur_mode}"),
+            ("FLT ENV", is_flt, f"Env: Flt {cur_mode}"),
+        ]
+        right_items = [
+            ("ADSR", not is_shape, f"Env: {cur_target} ADSR"),
+            ("Shape", is_shape, f"Env: {cur_target} Shape"),
+        ]
+        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.38)
+
+        gy0 = y0 + sub_h + gap
+        gy1 = gy0 + max(76.0, (y1 - gy0) * 0.40)
+        c.create_rectangle(x0, gy0, x1, gy1, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        for i in range(1, 4):
+            gy = gy0 + (gy1 - gy0) * i / 4.0
+            c.create_line(x0 + 1, gy, x1 - 1, gy, fill=self.pal["grid"], width=1)
+
+        atk = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_attack"))
+        dec = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_decay"))
+        sus = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_sustain"))
+        rel = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_release"))
+
+        pad_x, pad_y = 14.0, 12.0
+        base_y = gy1 - pad_y
+        top_y = gy0 + pad_y
+        inner_h = max(16.0, base_y - top_y)
+        inner_w = max(24.0, (x1 - x0) - 2 * pad_x)
+
+        w_a = inner_w * (0.06 + 0.24 * atk)
+        w_d = inner_w * (0.06 + 0.24 * dec)
+        w_r = inner_w * (0.08 + 0.24 * rel)
+        w_s = max(inner_w * 0.14, inner_w - w_a - w_d - w_r)
+        scale = inner_w / max(1.0, w_a + w_d + w_s + w_r)
+        w_a, w_d, w_s, w_r = w_a * scale, w_d * scale, w_s * scale, w_r * scale
+
+        x_start = x0 + pad_x
+        x_a = x_start + w_a
+        x_d = x_a + w_d
+        x_s = x_d + w_s
+        x_r = x_s + w_r
+        y_sus = base_y - sus * inner_h
+
+        pts = [x_start, base_y, x_a, top_y, x_d, y_sus, x_s, y_sus, x_r, base_y]
+        poly = [x_start, base_y] + pts + [x_r, base_y]
+        c.create_polygon(*poly, fill=mix_hex(accent, self.pal["lcd"], 0.78), outline="")
+        c.create_line(*pts, fill=accent, width=2.5)
+        for nx, ny in ((x_a, top_y), (x_d, y_sus), (x_s, y_sus), (x_r, base_y)):
+            c.create_oval(nx - 4, ny - 4, nx + 4, ny + 4, fill=accent, outline=self.pal["text"], width=1)
+
+        self.draw_control_grid(x0, gy1 + gap, x1, y1, accent=accent)
+
+    # ------------------------------------------------------------------
+    # LFO & SLFO Tabs (Voice LFO 1..6 & Scene LFO 1..6)
+    # ------------------------------------------------------------------
+
+    def _draw_lfo_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec_name, base_idx, tag_pfx, cur_local):
+        banks = ("Wave", "Trig", "Env")
+        cur_bank = "Wave"
+        for b in banks:
+            if self.active_page_title.endswith(f" {b}"):
+                cur_bank = b
+                break
+        left_items = [(f"{tag_pfx}{i + 1}", i == cur_local, f"{sec_name}: {tag_pfx}{i + 1} {cur_bank}") for i in range(6)]
+        right_items = [(b, b == cur_bank, f"{sec_name}: {tag_pfx}{cur_local + 1} {b}") for b in banks]
+        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.38)
+
+        by0 = y0 + sub_h + gap
+        if cur_bank != "Wave":
+            self.draw_control_grid(x0, by0, x1, y1, accent=accent)
+            return
+
+        c = self.widget_canvas
+        lfo_global = base_idx + cur_local
+        z_sh = self._get_zctrl(f"{{s}}_lfo{lfo_global}_shape")
+        cur_sh = _enum_idx(z_sh, len(LFO_SHAPES))
+        top_h = max(84.0, (y1 - by0) * 0.42)
+
+        self._draw_surge_card(x0, by0, x1, by0 + top_h, active=True, accent=accent)
+        pad = 10
+        lbl_txt = f"{'Scene LFO' if base_idx >= 6 else 'Voice LFO'} {cur_local + 1} Shape"
+        c.create_text(
+            x0 + pad, by0 + 15, text=lbl_txt, fill=self.pal["text"],
+            anchor="w", font=self.fit_font(lbl_txt, (x1 - x0) * 0.55, 11, bold=True),
+        )
+        self._draw_lcd_value(x1 - pad, by0 + 15, LFO_SHAPES[cur_sh], 110.0, 11, accent)
+
+        n_btn = len(LFO_WAVE_KINDS)
+        bgap = 4
+        sy0 = by0 + 30
+        sy1 = by0 + top_h - 6
+        bw = (x1 - x0 - 2 * pad - bgap * (n_btn - 1)) / float(n_btn)
+        for i, wkind in enumerate(LFO_WAVE_KINDS):
+            bx0 = x0 + pad + i * (bw + bgap)
+            bx1 = bx0 + bw
+            sel = (i == cur_sh)
+            c.create_rectangle(
+                bx0, sy0, bx1, sy1,
+                fill=self.pal["panel_hi"] if sel else self.pal["lcd"],
+                outline=self.pal["border_hi"] if sel else self.pal["border"],
+                width=1,
+            )
+            if sel:
+                c.create_rectangle(bx0 + 3, sy1 - 3, bx1 - 3, sy1, fill=accent, outline="")
+            icon_h = max(12.0, (sy1 - sy0) * 0.46)
+            self._draw_wave_icon(bx0 + 6, sy0 + 5, bx1 - 6, sy0 + 5 + icon_h, wkind, accent if sel else self.pal["dim"])
+            c.create_text(
+                (bx0 + bx1) * 0.5, sy1 - 11, text=LFO_SHAPES[i],
+                fill=self.pal["text"] if sel else self.pal["dim"],
+                font=self.fit_font(LFO_SHAPES[i], max(12, bw - 4), 8, bold=sel),
+            )
+            self.add_hitbox(bx0, sy0, bx1, sy1, "lfo_shape_set", (lfo_global, i))
+
+        r2_y0 = by0 + top_h + gap
+        hw = (x1 - x0 - gap) * 0.5
+        rh = (y1 - r2_y0 - gap) * 0.5
+        self.draw_slider(
+            x0, r2_y0, x0 + hw, r2_y0 + rh,
+            self._get_zctrl(f"{{s}}_lfo{lfo_global}_rate"),
+            label=f"{tag_pfx}{cur_local + 1} Rate", accent=accent, enc_idx=1,
+        )
+        self.draw_slider(
+            x0 + hw + gap, r2_y0, x1, r2_y0 + rh,
+            self._get_zctrl(f"{{s}}_lfo{lfo_global}_magnitude"),
+            label=f"{tag_pfx}{cur_local + 1} Depth", accent=accent, enc_idx=2, fmt=_fmt_pct,
+        )
+        self.draw_bipolar_slider(
+            x0, r2_y0 + rh + gap, x1, y1,
+            self._get_zctrl(f"{{s}}_lfo{lfo_global}_deform"),
+            label=f"{tag_pfx}{cur_local + 1} Deform", accent=accent, enc_idx=3, fmt=_fmt_bipolar_pct,
+        )
+
+    # ------------------------------------------------------------------
+    # FX Tab (Insert 1-2, Send 1-2, Global 1-2 + FX Type Stepper)
+    # ------------------------------------------------------------------
+
+    def _draw_fx_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+        c = self.widget_canvas
+        slots = self._fx_slots()
+        banks = ("P1-4", "P5-8", "P9-12")
+        cur_bank = "P1-4"
+        for b in banks:
+            if self.active_page_title.endswith(f" {b}"):
+                cur_bank = b
+                break
+        cur_idx = min(self.fx_slot_idx, len(slots) - 1)
+        cur_lbl, cur_key = slots[cur_idx]
+
+        left_items = [(sl, i == cur_idx, f"FX: {sl} {cur_bank}") for i, (sl, _) in enumerate(slots)]
+        right_items = [(b, b == cur_bank, f"FX: {cur_lbl} {b}") for b in banks]
+        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.38)
+
+        # FX Type Stepper Header
+        self._sync_fx_short_names(cur_key, cur_lbl)
+        ny0 = y0 + sub_h + gap
+        nav_h = 40
+        btn_w = 50
+        z_t = self._get_zctrl(f"{cur_key}_type")
+        fxt_idx = _enum_idx(z_t, len(FX_TYPES))
+        fxt_name = FX_TYPES[fxt_idx]
+        self.draw_pill(x0, ny0, x0 + btn_w, ny0 + nav_h, "◀", False, accent, "fx_type_step", (cur_key, -1))
+        self.draw_pill(x1 - btn_w, ny0, x1, ny0 + nav_h, "▶", False, accent, "fx_type_step", (cur_key, 1))
+        c.create_rectangle(
+            x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h,
+            fill=self.pal["lcd"], outline=accent if fxt_idx > 0 else self.pal["border"], width=1,
+        )
+        c.create_text(
+            (x0 + x1) * 0.5, ny0 + nav_h * 0.5,
+            text=f"FX {cur_lbl}: {fxt_name}",
+            fill=accent if fxt_idx > 0 else self.pal["dim"],
+            font=self.fit_font(f"FX {cur_lbl}: {fxt_name}", x1 - x0 - 2 * btn_w - 16, 13, bold=True),
+        )
+
+        # Render 2x2 grid with live effect-specific parameter names
+        pnames = self._fx_param_names(cur_key)
+        base_p = 0 if cur_bank == "P1-4" else (4 if cur_bank == "P5-8" else 8)
+        ctrls = self.get_active_zctrls()
+        gy0 = ny0 + nav_h + gap
+        hw = (x1 - x0 - gap) * 0.5
+        rh = (y1 - gy0 - gap) * 0.5
+        for idx in range(min(4, len(ctrls))):
+            col = idx % 2
+            row = idx // 2
+            cx0 = x0 + col * (hw + gap)
+            cy0 = gy0 + row * (rh + gap)
+            p_i = base_p + idx
+            pname = pnames[p_i] if p_i < len(pnames) and pnames[p_i] != "—" else f"Param {p_i + 1}"
+            self.draw_slider(
+                cx0, cy0, cx0 + hw, cy0 + rh,
+                ctrls[idx], label=pname, accent=accent, enc_idx=idx,
+            )
+
+    # ------------------------------------------------------------------
+    # Mix Tab (4 Vertical Surge Console Faders)
+    # ------------------------------------------------------------------
+
+    def _draw_mix_faders(self, x0, y0, x1, y1, accent):
+        ctrls = self.get_active_zctrls()
+        if not ctrls:
+            self.draw_control_grid(x0, y0, x1, y1, accent=accent)
+            return
+        gap = 8
+        n = len(ctrls)
+        fw = (x1 - x0 - gap * (n - 1)) / float(n)
+        for i, z in enumerate(ctrls):
+            fx0 = x0 + i * (fw + gap)
+            lbl = getattr(z, "short_name", None) or getattr(z, "name", f"Ch {i + 1}")
+            col = self.pal["signal"] if i == n - 1 else accent
+            self.draw_vfader(fx0, y0, fx0 + fw, y1, z, label=lbl, accent=col, enc_idx=i)
