@@ -196,24 +196,24 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         accent = SURGE_BLUE if self.scene == 1 else SURGE_ORANGE
         accent_hi = SURGE_BLUE_HI if self.scene == 1 else SURGE_ORANGE_HI
         self.pal = {
-            "bg": "#1a1b1d",
-            "panel": "#2e2e2e",
-            "panel_hi": "#3a3d41",
-            "bevel": "#484b50",
-            "lcd": "#0e0e0f",
-            "border": "#44474c",
-            "border_hi": "#686c73",
-            "cap": "#3d4045",
-            "cap_hi": "#9da2aa",
-            "grid": "#222427",
-            "track": "#1c1d1f",
+            "bg": "#26282b",
+            "panel": "#36383c",
+            "panel_hi": "#45484e",
+            "bevel": "#52565e",
+            "lcd": "#101113",
+            "border": "#4e5158",
+            "border_hi": "#767b84",
+            "cap": "#464950",
+            "cap_hi": "#a6abb3",
+            "grid": "#2c2e33",
+            "track": "#202225",
             "accent": accent,
             "accent_hi": accent_hi,
             "signal": SURGE_TEAL,
             "amber": SURGE_ORANGE_HI,
-            "text": "#f0f2f5",
-            "text_sub": "#c2c6cc",
-            "dim": "#858990",
+            "text": "#f2f4f7",
+            "text_sub": "#c8ccd2",
+            "dim": "#8e939c",
             "warn": SURGE_ORANGE,
             "error": "#f05a5a",
         }
@@ -1600,6 +1600,73 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     # LFO & SLFO Tabs (Voice LFO 1..6 & Scene LFO 1..6)
     # ------------------------------------------------------------------
 
+    def _draw_surge_lfo_icon(self, x0, y0, x1, y1, idx, color):
+        """Draw crisp Surge XT vector icon for each of the 10 LFO shapes."""
+        c = self.widget_canvas
+        w = max(8.0, x1 - x0)
+        h = max(8.0, y1 - y0)
+        ym = (y0 + y1) * 0.5
+        if idx == 0:  # Sine
+            pts = []
+            for k in range(17):
+                t = k / 16.0
+                pts.extend([x0 + t * w, ym - math.sin(t * 2.0 * math.pi) * (h * 0.44)])
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 1:  # Tri
+            pts = [x0, ym, x0 + w * 0.25, y0 + h * 0.08, x0 + w * 0.75, y1 - h * 0.08, x1, ym]
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 2:  # Square
+            yt, yb = y0 + h * 0.12, y1 - h * 0.12
+            xm = x0 + w * 0.5
+            pts = [x0, ym, x0, yt, xm, yt, xm, yb, x1, yb, x1, ym]
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 3:  # Saw
+            yt, yb = y0 + h * 0.12, y1 - h * 0.12
+            pts = [x0, yb, x0 + w * 0.5, yt, x0 + w * 0.5, yb, x1, yt]
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 4:  # Noise
+            ys = (0.5, 0.15, 0.85, 0.22, 0.78, 0.10, 0.90, 0.30, 0.72, 0.20, 0.55)
+            pts = []
+            for k, yf in enumerate(ys):
+                pts.extend([x0 + w * (k / (len(ys) - 1)), y0 + h * yf])
+            c.create_line(*pts, fill=color, width=1.6)
+        elif idx == 5:  # S&H
+            lvls = (0.72, 0.22, 0.58, 0.18, 0.80)
+            sw = w / len(lvls)
+            pts = []
+            for k, lf in enumerate(lvls):
+                yy = y0 + h * lf
+                pts.extend([x0 + k * sw, yy, x0 + (k + 1) * sw, yy])
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 6:  # Env
+            yt, yb = y0 + h * 0.12, y1 - h * 0.12
+            ys = y0 + h * 0.45
+            pts = [x0, yb, x0 + w * 0.22, yt, x0 + w * 0.48, ys, x0 + w * 0.78, ys, x1, yb]
+            c.create_line(*pts, fill=color, width=1.8)
+        elif idx == 7:  # Step (4 vertical step bars)
+            bars = (0.35, 0.82, 0.55, 0.92)
+            gap = 2.0
+            bw = (w - gap * (len(bars) - 1)) / len(bars)
+            yb = y1 - h * 0.08
+            for k, bf in enumerate(bars):
+                bx0 = x0 + k * (bw + gap)
+                by0 = yb - (h * 0.84) * bf
+                c.create_rectangle(bx0, by0, bx0 + bw, yb, fill=color, outline="")
+        elif idx == 8:  # MSEG (piecewise curve with node dots)
+            nodes = [(0.0, 0.82), (0.28, 0.18), (0.62, 0.55), (0.82, 0.24), (1.0, 0.82)]
+            pts = []
+            for nx, ny in nodes:
+                pts.extend([x0 + nx * w, y0 + ny * h])
+            c.create_line(*pts, fill=color, width=1.6)
+            for nx, ny in nodes[1:-1]:
+                px, py = x0 + nx * w, y0 + ny * h
+                c.create_oval(px - 2, py - 2, px + 2, py + 2, fill=color, outline="")
+        else:  # Formula (f=ax+b)
+            c.create_text(
+                (x0 + x1) * 0.5, ym, text="f(x)", fill=color,
+                font=self.fit_font("f(x)", max(14, w), 11, bold=True),
+            )
+
     def _draw_lfo_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec_name, base_idx, tag_pfx, cur_local):
         banks = ("Wave", "Trig", "Env")
         cur_bank = "Wave"
@@ -1620,42 +1687,42 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         lfo_global = base_idx + cur_local
         z_sh = self._get_zctrl(f"{{s}}_lfo{lfo_global}_shape")
         cur_sh = _enum_idx(z_sh, len(LFO_SHAPES))
-        top_h = max(84.0, (y1 - by0) * 0.42)
+        top_h = max(104.0, (y1 - by0) * 0.48)
 
         self._draw_surge_card(x0, by0, x1, by0 + top_h, active=True, accent=accent)
         pad = 10
         lbl_txt = f"{'Scene LFO' if base_idx >= 6 else 'Voice LFO'} {cur_local + 1} Shape"
         c.create_text(
-            x0 + pad, by0 + 15, text=lbl_txt, fill=self.pal["text"],
+            x0 + pad, by0 + 14, text=lbl_txt, fill=self.pal["text"],
             anchor="w", font=self.fit_font(lbl_txt, (x1 - x0) * 0.55, 11, bold=True),
         )
-        self._draw_lcd_value(x1 - pad, by0 + 15, LFO_SHAPES[cur_sh], 110.0, 11, accent)
+        self._draw_lcd_value(x1 - pad, by0 + 14, LFO_SHAPES[cur_sh], 110.0, 11, accent)
 
-        n_btn = len(LFO_WAVE_KINDS)
-        bgap = 4
-        sy0 = by0 + 30
-        sy1 = by0 + top_h - 6
-        bw = (x1 - x0 - 2 * pad - bgap * (n_btn - 1)) / float(n_btn)
-        for i, wkind in enumerate(LFO_WAVE_KINDS):
-            bx0 = x0 + pad + i * (bw + bgap)
+        # Authentic Surge XT 5x2 LFO waveform icon grid (blue active tile + white icon)
+        cols, rows = 5, 2
+        bgap = 5
+        gx0, gy0 = x0 + pad, by0 + 28
+        gx1, gy1 = x1 - pad, by0 + top_h - 6
+        bw = (gx1 - gx0 - bgap * (cols - 1)) / float(cols)
+        bh = (gy1 - gy0 - bgap * (rows - 1)) / float(rows)
+        for i in range(len(LFO_SHAPES)):
+            r, col_i = divmod(i, cols)
+            bx0 = gx0 + col_i * (bw + bgap)
+            iy0 = gy0 + r * (bh + bgap)
             bx1 = bx0 + bw
+            iy1 = iy0 + bh
             sel = (i == cur_sh)
             c.create_rectangle(
-                bx0, sy0, bx1, sy1,
-                fill=self.pal["panel_hi"] if sel else self.pal["lcd"],
-                outline=self.pal["border_hi"] if sel else self.pal["border"],
-                width=1,
+                bx0, iy0, bx1, iy1,
+                fill="#2b72d6" if sel else "#1b1c1f",
+                outline="#60a5fa" if sel else self.pal["border"],
+                width=1.5 if sel else 1,
             )
-            if sel:
-                c.create_rectangle(bx0 + 3, sy1 - 3, bx1 - 3, sy1, fill=accent, outline="")
-            icon_h = max(12.0, (sy1 - sy0) * 0.46)
-            self._draw_wave_icon(bx0 + 6, sy0 + 5, bx1 - 6, sy0 + 5 + icon_h, wkind, accent if sel else self.pal["dim"])
-            c.create_text(
-                (bx0 + bx1) * 0.5, sy1 - 11, text=LFO_SHAPES[i],
-                fill=self.pal["text"] if sel else self.pal["dim"],
-                font=self.fit_font(LFO_SHAPES[i], max(12, bw - 4), 8, bold=sel),
-            )
-            self.add_hitbox(bx0, sy0, bx1, sy1, "lfo_shape_set", (lfo_global, i))
+            icon_col = "#ffffff" if sel else self.pal["text_sub"]
+            ipad_x = max(8.0, bw * 0.22)
+            ipad_y = max(4.0, bh * 0.18)
+            self._draw_surge_lfo_icon(bx0 + ipad_x, iy0 + ipad_y, bx1 - ipad_x, iy1 - ipad_y, i, icon_col)
+            self.add_hitbox(bx0, iy0, bx1, iy1, "lfo_shape_set", (lfo_global, i))
 
         r2_y0 = by0 + top_h + gap
         hw = (x1 - x0 - gap) * 0.5
