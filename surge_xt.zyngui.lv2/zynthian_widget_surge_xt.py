@@ -196,24 +196,24 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         accent = SURGE_BLUE if self.scene == 1 else SURGE_ORANGE
         accent_hi = SURGE_BLUE_HI if self.scene == 1 else SURGE_ORANGE_HI
         self.pal = {
-            "bg": "#26282b",
-            "panel": "#36383c",
-            "panel_hi": "#45484e",
-            "bevel": "#52565e",
-            "lcd": "#101113",
-            "border": "#4e5158",
-            "border_hi": "#767b84",
-            "cap": "#464950",
-            "cap_hi": "#a6abb3",
-            "grid": "#2c2e33",
-            "track": "#202225",
+            "bg": "#1e2023",
+            "panel": "#2b2d31",
+            "panel_hi": "#383b40",
+            "bevel": "#45484f",
+            "lcd": "#0e0f11",
+            "border": "#41444a",
+            "border_hi": "#676c75",
+            "cap": "#3d4046",
+            "cap_hi": "#9ca1a9",
+            "grid": "#24262a",
+            "track": "#181a1c",
             "accent": accent,
             "accent_hi": accent_hi,
             "signal": SURGE_TEAL,
             "amber": SURGE_ORANGE_HI,
             "text": "#f2f4f7",
-            "text_sub": "#c8ccd2",
-            "dim": "#8e939c",
+            "text_sub": "#c5c9d0",
+            "dim": "#888d96",
             "warn": SURGE_ORANGE,
             "error": "#f05a5a",
         }
@@ -1714,11 +1714,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             sel = (i == cur_sh)
             c.create_rectangle(
                 bx0, iy0, bx1, iy1,
-                fill="#2b72d6" if sel else "#1b1c1f",
-                outline="#60a5fa" if sel else self.pal["border"],
+                fill=accent if sel else "#181a1d",
+                outline=self.pal["accent_hi"] if sel else self.pal["border"],
                 width=1.5 if sel else 1,
             )
-            icon_col = "#ffffff" if sel else self.pal["text_sub"]
+            icon_col = "#11161f" if sel else self.pal["text_sub"]
             ipad_x = max(8.0, bw * 0.22)
             ipad_y = max(4.0, bh * 0.18)
             self._draw_surge_lfo_icon(bx0 + ipad_x, iy0 + ipad_y, bx1 - ipad_x, iy1 - ipad_y, i, icon_col)
