@@ -13,8 +13,8 @@ Surge XT exposes no LV2 output control ports for widget telemetry. The widget vi
 
 ## Widget design
 
-- **Base class**: `zyngui.zynthian_widget_touch.ZynthianTouchWidget` (full-height, `MULTI_INSTANCE = True`).
-- **Palette**: Signature Surge XT studio-dark slate palette with Surge Orange (`#ff9000`, Scene A) and Electric Blue (`#38bdf8`, Scene B) accents, beveled cards, LCD value readouts, ticked grooves, metallic fader caps, and LED toggles.
+- **Base class**: `zyngui.zynthian_widget_touch.ZynthianTouchWidget` (full-height, `MULTI_INSTANCE = True`, `SLIDER_CAP_STYLE = "round"`, `SHOW_ENCODER_BADGES = False`).
+- **Palette & controls**: Signature Surge XT studio-dark slate palette (`#1c2026` / `#2c323b`) with Surge Orange (`#ff9000`, Scene A) and Electric Blue (`#38bdf8`, Scene B) accents, and Surge Teal (`#2dd4bf`) active-encoder highlights (`0.52` rail / `0.10` outline) across all screens. Inherits unified beveled cards, ticked grooves, circular knob caps, LED toggles (no dark OFF backing), LED `ECO` pill, and rectangular beveled selectors from `ZynthianTouchWidget`.
 - **Top-level sections** (8 custom + scene-filtered `More` fallback):
   - **Macro**: Macros 1–8, Pitch/Glide/Pitch-Bend, Drift, and VCA controls.
   - **Osc**: Oscillators 1–3 with interactive oscillator-type selector (12 algorithms), live waveform preview, and dynamic parameter labels per algorithm.
@@ -24,7 +24,7 @@ Surge XT exposes no LV2 output control ports for widget telemetry. The widget vi
   - **SLFO**: 6 scene LFOs with waveform selector, rate/depth/deform, and LFO envelope controls.
   - **FX**: Multi-slot FX rack with 29-type FX selector and dynamic parameter labels per effect algorithm.
   - **Mix**: Vertical channel faders for Osc 1–3 & Noise, Ring/FM, FX Sends/Returns, and Scene/Master levels.
-  - **More**: Scene-filtered 4-encoder fallback pages for all remaining Surge XT parameters (excludes inactive-scene duplicates and already-covered controls).
+  - **More**: Scene-filtered **8-control Active-Quad tabbed screens** (`More 1–2 | More 3–4 | More 5`) for all remaining Surge XT parameters (excludes inactive-scene duplicates and already-covered controls).
 - **Header toggles**:
   - `SCN A / B`: switches active scene (A = orange, B = blue) and refreshes scene-bound controls.
   - `ECO / ECO+`: 3-state CPU tamer (`Off -> ECO -> ECO+ -> Off`), capping polyphony/unison voices (and bypassing internal FX in `ECO+`) and restoring original values when disabled.
