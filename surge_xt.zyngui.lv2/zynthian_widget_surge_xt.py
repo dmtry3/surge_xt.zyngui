@@ -941,18 +941,31 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         return bx0
 
     def _draw_surge_slider_cap(self, cx, cy, cap_h, accent):
-        """Signature Surge XT metallic slider cap with glowing center line."""
+        """Signature Surge XT circular slider handle (dark metallic disc with accent center dot)."""
         c = self.widget_canvas
-        hw = 7.0
-        hh = cap_h * 0.5
-        c.create_rectangle(
-            cx - hw, cy - hh, cx + hw, cy + hh,
-            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1,
+        r = max(8.5, min(11.5, cap_h * 0.48))
+        # Subtle drop shadow
+        c.create_oval(
+            cx - r - 1.0, cy - r, cx + r + 1.0, cy + r + 2.0,
+            fill="#04070c", outline="",
         )
-        # Inner beveled sheen
-        c.create_line(cx - hw + 1, cy - hh + 1, cx + hw - 1, cy - hh + 1, fill=self.pal["text_sub"], width=1)
-        # Center indicator groove in Surge accent
-        c.create_line(cx, cy - hh + 2, cx, cy + hh - 2, fill=accent, width=2)
+        # Main circular metallic handle
+        c.create_oval(
+            cx - r, cy - r, cx + r, cy + r,
+            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1.6,
+        )
+        # Inner recessed ring
+        ir = r * 0.62
+        c.create_oval(
+            cx - ir, cy - ir, cx + ir, cy + ir,
+            fill=self.pal["panel"], outline=self.pal["border_hi"], width=1.0,
+        )
+        # Glowing Surge accent center dot
+        dr = max(2.2, r * 0.28)
+        c.create_oval(
+            cx - dr, cy - dr, cx + dr, cy + dr,
+            fill=accent, outline="",
+        )
 
     def draw_slider(
         self,
@@ -966,7 +979,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         enc_idx=None,
         fmt=None,
     ):
-        """Surge XT horizontal slider: beveled card, LCD readout, ticked groove & metallic cap."""
+        """Surge XT horizontal slider: beveled card, LCD readout, slim groove & circular handle."""
         c = self.widget_canvas
         accent = accent or self.pal["accent"]
         lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
@@ -976,8 +989,8 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
         pad = 12
         h = max(36.0, y1 - y0)
-        track_h = max(10.0, min(14.0, h * 0.17))
-        block_h = 26.0 + 14.0 + track_h
+        track_h = max(7.0, min(9.0, h * 0.12))
+        block_h = 26.0 + 16.0 + track_h
         top = y0 + max(8.0, (h - block_h) * 0.5)
         text_y = top + 11.0
 
@@ -1015,8 +1028,8 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             dx = tx0 + (tx1 - tx0) * dnorm
             c.create_line(dx, ty0 - 5, dx, ty1 + 5, fill=self.pal["dim"], width=1)
 
-        thumb_x = max(tx0 + 6, min(tx1 - 6, fx1))
-        self._draw_surge_slider_cap(thumb_x, cy, track_h + 10.0, accent)
+        thumb_x = max(tx0 + 8, min(tx1 - 8, fx1))
+        self._draw_surge_slider_cap(thumb_x, cy, track_h + 13.0, accent)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1033,7 +1046,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         fmt=None,
         center=0.5,
     ):
-        """Surge XT center-zero bipolar slider with LCD readout and metallic cap."""
+        """Surge XT center-zero bipolar slider with LCD readout and circular handle."""
         c = self.widget_canvas
         accent = accent or self.pal["accent"]
         lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
@@ -1043,8 +1056,8 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
         pad = 12
         h = max(36.0, y1 - y0)
-        track_h = max(10.0, min(14.0, h * 0.17))
-        block_h = 26.0 + 14.0 + track_h
+        track_h = max(7.0, min(9.0, h * 0.12))
+        block_h = 26.0 + 16.0 + track_h
         top = y0 + max(8.0, (h - block_h) * 0.5)
         text_y = top + 11.0
 
@@ -1078,8 +1091,8 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             c.create_line(fx0, ty0 + 1, fx1, ty0 + 1, fill=self.pal["accent_hi"], width=1)
         c.create_line(cx, ty0 - 6, cx, ty1 + 6, fill=self.pal["text_sub"], width=1)
 
-        thumb_x = max(tx0 + 6, min(tx1 - 6, vx))
-        self._draw_surge_slider_cap(thumb_x, cy, track_h + 10.0, accent)
+        thumb_x = max(tx0 + 8, min(tx1 - 8, vx))
+        self._draw_surge_slider_cap(thumb_x, cy, track_h + 13.0, accent)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1117,7 +1130,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         ty0 = y0 + 30
         ty1 = y1 - 32
-        slot_w = max(10.0, min(14.0, (x1 - x0) * 0.24))
+        slot_w = max(7.0, min(9.0, (x1 - x0) * 0.16))
         tx0 = cx - slot_w * 0.5
         tx1 = cx + slot_w * 0.5
 
@@ -1132,15 +1145,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         if ty1 > fy0 + 2:
             c.create_rectangle(tx0 + 1, fy0, tx1 - 1, ty1 - 1, fill=accent, outline="")
 
-        # Surge XT horizontal fader cap
-        cap_y = max(ty0 + 6, min(ty1 - 6, fy0))
-        cap_hw = min((x1 - x0) * 0.32, slot_w * 0.5 + 10.0)
-        cap_hh = 6.0
-        c.create_rectangle(
-            cx - cap_hw, cap_y - cap_hh, cx + cap_hw, cap_y + cap_hh,
-            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1,
-        )
-        c.create_line(cx - cap_hw + 2, cap_y, cx + cap_hw - 2, cap_y, fill=accent, width=2)
+        # Surge XT circular vertical fader handle
+        cap_y = max(ty0 + 9, min(ty1 - 9, fy0))
+        self._draw_surge_slider_cap(cx, cap_y, min((x1 - x0) * 0.52, 22.0), accent)
 
         # Bottom LCD readout
         lcd_x0 = x0 + 6
