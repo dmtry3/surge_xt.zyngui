@@ -202,6 +202,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     """Surge XT Hybrid Synth widget built on ZynthianTouchWidget."""
 
     SHOW_ENCODER_BADGES = False
+    SLIDER_CAP_STYLE = "round"
 
     def _enc_color(self, accent=None):
         return SURGE_TEAL
@@ -1010,317 +1011,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         return False
 
     # ------------------------------------------------------------------
-    # Signature Surge XT Styled Controls (overrides ZynthianTouchWidget)
-    # ------------------------------------------------------------------
-
-    def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None, enc_idx=None):
-        """Hardware beveled Surge XT module panel with top highlight and subtle teal encoder rail/badge."""
-        c = self.widget_canvas
-        enc_col = self._enc_color(accent)
-        c.create_rectangle(
-            x0, y0, x1, y1,
-            fill=self.pal["panel"],
-            outline=self._card_outline(active, accent),
-            width=1,
-        )
-        # Subtle top bevel highlight
-        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
-        if active:
-            self._draw_active_bar(x0, y0, y1, True, accent, enc_idx=enc_idx)
-
-    def _draw_lcd_value(self, x1, cy, text, max_w, fsz, accent=None):
-        """Clean right-aligned Surge XT parameter value readout without a dark backing box."""
-        c = self.widget_canvas
-        est_w = max(36.0, min(max_w, len(str(text)) * (fsz * 0.72) + 8.0))
-        c.create_text(
-            x1, cy,
-            text=text,
-            fill=self.pal["text"],
-            anchor="e",
-            font=self.fit_font(text, max(16, max_w), fsz, bold=True),
-        )
-        return x1 - est_w
-
-    def _draw_surge_slider_cap(self, cx, cy, cap_h, accent, vertical=False):
-        """Authentic Surge XT circular handle: solid accent disc with dark center notch."""
-        c = self.widget_canvas
-        r = max(8.5, min(11.5, cap_h * 0.48))
-        # Subtle drop shadow
-        c.create_oval(
-            cx - r - 1.0, cy - r + 0.5, cx + r + 1.0, cy + r + 2.0,
-            fill="#04070c", outline="",
-        )
-        # Solid Surge XT colored circle with dark rim
-        c.create_oval(
-            cx - r, cy - r, cx + r, cy + r,
-            fill=accent, outline="#0c1018", width=1.6,
-        )
-        # Crisp dark notch: vertical '|' on horizontal sliders, horizontal '-' on vertical faders
-        notch = r * 0.48
-        if vertical:
-            c.create_line(cx - notch, cy, cx + notch, cy, fill="#11161f", width=2.2)
-        else:
-            c.create_line(cx, cy - notch, cx, cy + notch, fill="#11161f", width=2.2)
-
-    def draw_slider(
-        self,
-        x0,
-        y0,
-        x1,
-        y1,
-        zctrl,
-        label=None,
-        accent=None,
-        enc_idx=None,
-        fmt=None,
-    ):
-        """Surge XT horizontal slider: beveled card, LCD readout, slim groove & circular handle."""
-        c = self.widget_canvas
-        accent = accent or self.pal["accent"]
-        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
-        val_txt = format_zctrl_value(zctrl, fmt=fmt)
-        norm = zctrl_norm(zctrl)
-
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
-        h = max(30.0, y1 - y0)
-        compact = h < 66.0
-        pad = 9 if compact else 12
-        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
-        if compact:
-            text_y = y0 + max(10.0, h * 0.28)
-            cy = y0 + h * 0.72
-            ty0, ty1 = cy - 2.0, cy + 2.0
-            val_fsz, lbl_fsz = 10, 10
-            cap_h = max(14.0, min(17.0, h * 0.36))
-        else:
-            block_h = 26.0 + 16.0 + 8.0
-            top = y0 + max(8.0, (h - block_h) * 0.5)
-            text_y = top + 11.0
-            ty0 = top + 34.0
-            ty1 = min(y1 - 14.0, ty0 + 4.0)
-            cy = (ty0 + ty1) * 0.5
-            val_fsz = 12 if h >= 72 else 10
-            lbl_fsz = 11 if h >= 72 else 10
-            cap_h = 20.0
-
-        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (lbl_x0 + 4))
-        c.create_text(
-            lbl_x0, text_y, text=lbl,
-            fill=self.pal["text_sub"], anchor="w",
-            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
-        )
-
-        tx0 = x0 + pad + 4
-        tx1 = x1 - pad - 4
-
-        # Scale ticks above the thin dark groove (Surge XT Dark skin style)
-        for k in range(0, 9):
-            gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            tlen = (4 if k in (0, 4, 8) else 2) if compact else (5 if k in (0, 4, 8) else 3)
-            c.create_line(gx, ty0 - tlen - 2, gx, ty0 - 2, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
-
-        # Thin dark recessed slot
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
-        fx1 = tx0 + (tx1 - tx0) * norm
-        if fx1 > tx0 + 2:
-            c.create_line(tx0 + 1, cy, fx1, cy, fill=mix_hex("#05080d", accent, 0.45), width=2)
-
-        dnorm = self._default_norm(zctrl)
-        if dnorm is not None:
-            dx = tx0 + (tx1 - tx0) * dnorm
-            c.create_line(dx, ty1 + 2, dx, ty1 + (4 if compact else 6), fill=self.pal["dim"], width=1)
-
-        thumb_x = max(tx0 + 8, min(tx1 - 8, fx1))
-        self._draw_surge_slider_cap(thumb_x, cy, cap_h, accent, vertical=False)
-
-        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
-
-    def draw_bipolar_slider(
-        self,
-        x0,
-        y0,
-        x1,
-        y1,
-        zctrl,
-        label=None,
-        accent=None,
-        enc_idx=None,
-        fmt=None,
-        center=0.5,
-    ):
-        """Surge XT center-zero bipolar slider with LCD readout and circular handle."""
-        c = self.widget_canvas
-        accent = accent or self.pal["accent"]
-        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
-        val_txt = format_zctrl_value(zctrl, fmt=fmt)
-        norm = zctrl_norm(zctrl)
-
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
-        h = max(30.0, y1 - y0)
-        compact = h < 66.0
-        pad = 9 if compact else 12
-        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
-        if compact:
-            text_y = y0 + max(10.0, h * 0.28)
-            cy = y0 + h * 0.72
-            ty0, ty1 = cy - 2.0, cy + 2.0
-            val_fsz, lbl_fsz = 10, 10
-            cap_h = max(14.0, min(17.0, h * 0.36))
-        else:
-            block_h = 26.0 + 16.0 + 8.0
-            top = y0 + max(8.0, (h - block_h) * 0.5)
-            text_y = top + 11.0
-            ty0 = top + 34.0
-            ty1 = min(y1 - 14.0, ty0 + 4.0)
-            cy = (ty0 + ty1) * 0.5
-            val_fsz = 12 if h >= 72 else 10
-            lbl_fsz = 11 if h >= 72 else 10
-            cap_h = 20.0
-
-        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (lbl_x0 + 4))
-        c.create_text(
-            lbl_x0, text_y, text=lbl,
-            fill=self.pal["text_sub"], anchor="w",
-            font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
-        )
-
-        tx0 = x0 + pad + 4
-        tx1 = x1 - pad - 4
-
-        for k in range(0, 9):
-            gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            tlen = (4 if k in (0, 4, 8) else 2) if compact else (5 if k in (0, 4, 8) else 3)
-            c.create_line(gx, ty0 - tlen - 2, gx, ty0 - 2, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
-
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
-        cx = tx0 + (tx1 - tx0) * max(0.0, min(1.0, float(center)))
-        vx = tx0 + (tx1 - tx0) * norm
-        fx0, fx1 = (cx, vx) if vx >= cx else (vx, cx)
-        if fx1 - fx0 > 1.5:
-            c.create_line(fx0, cy, fx1, cy, fill=mix_hex("#05080d", accent, 0.55), width=2)
-        c.create_line(cx, ty0 - 5, cx, ty1 + 5, fill=self.pal["text_sub"], width=1)
-
-        thumb_x = max(tx0 + 8, min(tx1 - 8, vx))
-        self._draw_surge_slider_cap(thumb_x, cy, cap_h, accent, vertical=False)
-
-        self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
-
-    def draw_vfader(
-        self,
-        x0,
-        y0,
-        x1,
-        y1,
-        zctrl,
-        label=None,
-        accent=None,
-        enc_idx=None,
-        fmt=None,
-    ):
-        """Surge XT mixer vertical fader with scale ticks, metallic cap & LCD readout."""
-        c = self.widget_canvas
-        accent = accent or self.pal["accent"]
-        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
-        val_txt = format_zctrl_value(zctrl, fmt=fmt)
-        norm = zctrl_norm(zctrl)
-
-        active = enc_idx is not None
-        c.create_rectangle(
-            x0, y0, x1, y1,
-            fill=self.pal["panel"],
-            outline=self._card_outline(active, accent),
-            width=1,
-        )
-        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
-        if active:
-            c.create_rectangle(
-                x0 + 2, y0 + 1, x1 - 2, y0 + 3,
-                fill=mix_hex(self.pal["panel"], self._enc_color(accent), self.ENC_BAR_MIX),
-                outline="",
-            )
-
-        cx = (x0 + x1) * 0.5
-        inner_w = max(18, x1 - x0 - 8)
-        c.create_text(
-            cx, y0 + 16, text=lbl,
-            fill=self.pal["text"] if active else self.pal["text_sub"],
-            font=self.fit_font(lbl, inner_w, 11, bold=True),
-        )
-
-        ty0 = y0 + 30
-        ty1 = y1 - 32
-        slot_w = 4.0
-        tx0 = cx - slot_w * 0.5
-        tx1 = cx + slot_w * 0.5
-
-        for k in range(0, 9):
-            gy = ty1 - (ty1 - ty0) * (k / 8.0)
-            tlen = 5 if k in (0, 4, 8) else 3
-            c.create_line(tx0 - tlen - 4, gy, tx0 - 4, gy, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
-            c.create_line(tx1 + 4, gy, tx1 + tlen + 4, gy, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
-
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
-        fy0 = ty1 - (ty1 - ty0) * norm
-        if ty1 > fy0 + 2:
-            c.create_line(cx, fy0, cx, ty1 - 1, fill=mix_hex("#05080d", accent, 0.45), width=2)
-
-        # Authentic Surge XT circular vertical fader handle with horizontal notch
-        cap_y = max(ty0 + 9, min(ty1 - 9, fy0))
-        self._draw_surge_slider_cap(cx, cap_y, min((x1 - x0) * 0.48, 20.0), accent, vertical=True)
-
-        # Bottom value readout (no dark box)
-        c.create_text(
-            cx, y1 - 14.5, text=val_txt,
-            fill=self.pal["text"] if active else self.pal["text_sub"],
-            font=self.fit_font(val_txt, max(16, x1 - x0 - 12), 10, bold=True),
-        )
-
-        self.add_hitbox(x0, y0, x1, y1, "vfader", {"zctrl": zctrl, "y0": ty0, "y1": ty1})
-
-    def draw_toggle(self, x0, y0, x1, y1, zctrl, label=None, accent=None, enc_idx=None):
-        """Surge XT hardware LED toggle switch."""
-        c = self.widget_canvas
-        accent = accent or self.pal["accent"]
-        lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
-        is_on = zctrl_norm(zctrl) >= 0.5
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
-
-        pad = 12
-        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
-        cy = (y0 + y1) * 0.5
-        # LED indicator pill on right
-        pill_w = min(74.0, (x1 - x0) * 0.34)
-        pill_h = min(32.0, (y1 - y0) * 0.52)
-        px0 = x1 - pad - pill_w
-        px1 = x1 - pad
-        py0 = cy - pill_h * 0.5
-        py1 = cy + pill_h * 0.5
-        c.create_rectangle(
-            px0, py0, px1, py1,
-            fill=mix_hex(accent, self.pal["panel"], 0.72) if is_on else self.pal["panel"],
-            outline=accent if is_on else self.pal["border"],
-            width=1,
-        )
-        if is_on:
-            c.create_rectangle(px0 + 3, py1 - 3, px1 - 3, py1, fill=accent, outline="")
-        c.create_text(
-            (px0 + px1) * 0.5, cy,
-            text="ON" if is_on else "OFF",
-            fill=self.pal["text"] if is_on else self.pal["dim"],
-            font=self.fit_font("OFF", pill_w - 8, 11, bold=True),
-        )
-        c.create_text(
-            lbl_x0, cy, text=lbl,
-            fill=self.pal["text"] if is_on else self.pal["text_sub"],
-            anchor="w",
-            font=self.fit_font(lbl, max(24, px0 - (lbl_x0 + 6)), 12, bold=True),
-        )
-        self.add_hitbox(x0, y0, x1, y1, "toggle", {"zctrl": zctrl})
-
-    # ------------------------------------------------------------------
-    # Layout & Rendering
+    # Layout & Rendering (inherits unified controls from ZynthianTouchWidget)
     # ------------------------------------------------------------------
 
     def state_snapshot(self):
@@ -1396,30 +1087,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         )
 
     def _draw_eco_toggle(self, x0, y0, x1, y1):
-        """Render ECO / ECO+ as a mode toggle button with a glowing LED dot (not a tab underline)."""
-        c = self.widget_canvas
+        """Render ECO / ECO+ via unified base LED pill."""
         eco_lbl = "ECO+" if self.eco_level >= 2 else "ECO"
         active = self.eco_level > 0
-        led_col = SURGE_ORANGE_HI if self.eco_level >= 2 else (SURGE_TEAL if self.eco_level == 1 else self.pal["dim"])
-        fill = mix_hex(self.pal["panel"], led_col, 0.22) if active else self.pal["track"]
-        outline = led_col if active else self.pal["border"]
-        c.create_rectangle(x0, y0, x1, y1, fill=fill, outline=outline, width=1.5 if active else 1)
-        cy = (y0 + y1) * 0.5
-        dot_x = x0 + 9.0
-        dot_r = 3.2
-        c.create_oval(
-            dot_x - dot_r, cy - dot_r, dot_x + dot_r, cy + dot_r,
-            fill=led_col if active else "",
-            outline=led_col, width=1.3,
-        )
-        fsz = max(8, min(11, int((y1 - y0) * 0.27)))
-        c.create_text(
-            (dot_x + dot_r + 2 + x1 - 2) * 0.5, cy,
-            text=eco_lbl,
-            fill=self.pal["text"] if active else self.pal["dim"],
-            font=self.fit_font(eco_lbl, max(12, x1 - dot_x - 8), fsz, bold=active),
-        )
-        self.add_hitbox(x0, y0, x1, y1, "eco_toggle", None)
+        led_col = SURGE_ORANGE_HI if self.eco_level >= 2 else SURGE_TEAL
+        self.draw_led_pill(x0, y0, x1, y1, eco_lbl, active, led_col, "eco_toggle", None)
 
     def draw_frame(self):
         w, h = self.width, self.height
@@ -1967,14 +1639,17 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         cur_sh = _enum_idx(z_sh, len(LFO_SHAPES))
         top_h = max(104.0, (y1 - by0) * 0.48)
 
-        self._draw_surge_card(x0, by0, x1, by0 + top_h, active=True, accent=accent, enc_idx=0)
+        self.draw_card(x0, by0, x1, by0 + top_h, active=True, accent=accent, enc_idx=0)
         pad = 10
         lbl_txt = f"{'Scene LFO' if base_idx >= 6 else 'Voice LFO'} {cur_local + 1} Shape"
         c.create_text(
-            x0 + pad, by0 + 14, text=lbl_txt, fill=self.pal["text"],
+            self._enc_label_x0(x0, pad, 0), by0 + 14, text=lbl_txt, fill=self.pal["text"],
             anchor="w", font=self.fit_font(lbl_txt, (x1 - x0) * 0.55, 11, bold=True),
         )
-        self._draw_lcd_value(x1 - pad, by0 + 14, LFO_SHAPES[cur_sh], 110.0, 11, accent)
+        c.create_text(
+            x1 - pad, by0 + 14, text=LFO_SHAPES[cur_sh], fill=self.pal["text"],
+            anchor="e", font=self.fit_font(LFO_SHAPES[cur_sh], 110.0, 11, bold=True),
+        )
 
         # Authentic Surge XT 5x2 LFO waveform icon grid (blue active tile + white icon)
         cols, rows = 5, 2
