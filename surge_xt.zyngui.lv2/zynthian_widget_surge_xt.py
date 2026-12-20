@@ -927,22 +927,17 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             c.create_rectangle(x0 + 1, y0 + 2, x0 + 4, y1 - 2, fill=accent, outline="")
 
     def _draw_lcd_value(self, x1, cy, text, max_w, fsz, accent=None):
-        """Surge XT recessed dark LCD readout box on the right of control headers."""
+        """Clean right-aligned Surge XT parameter value readout without a dark backing box."""
         c = self.widget_canvas
-        accent = accent or self.pal["accent"]
-        box_w = max(52.0, min(max_w, len(str(text)) * (fsz * 0.78) + 14.0))
-        box_h = max(18.0, fsz + 8.0)
-        bx0 = x1 - box_w
-        by0 = cy - box_h * 0.5
-        by1 = cy + box_h * 0.5
-        c.create_rectangle(bx0, by0, x1, by1, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        est_w = max(36.0, min(max_w, len(str(text)) * (fsz * 0.72) + 8.0))
         c.create_text(
-            (bx0 + x1) * 0.5, cy,
+            x1, cy,
             text=text,
             fill=self.pal["text"],
-            font=self.fit_font(text, max(16, box_w - 6), fsz, bold=True),
+            anchor="e",
+            font=self.fit_font(text, max(16, max_w), fsz, bold=True),
         )
-        return bx0
+        return x1 - est_w
 
     def _draw_surge_slider_cap(self, cx, cy, cap_h, accent, vertical=False):
         """Authentic Surge XT circular handle: solid accent disc with dark center notch."""
@@ -1145,14 +1140,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         cap_y = max(ty0 + 9, min(ty1 - 9, fy0))
         self._draw_surge_slider_cap(cx, cap_y, min((x1 - x0) * 0.48, 20.0), accent, vertical=True)
 
-        # Bottom LCD readout
-        lcd_x0 = x0 + 6
-        lcd_x1 = x1 - 6
-        c.create_rectangle(lcd_x0, y1 - 24, lcd_x1, y1 - 5, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
+        # Bottom value readout (no dark box)
         c.create_text(
             cx, y1 - 14.5, text=val_txt,
             fill=self.pal["text"] if active else self.pal["text_sub"],
-            font=self.fit_font(val_txt, max(16, lcd_x1 - lcd_x0 - 4), 10, bold=True),
+            font=self.fit_font(val_txt, max(16, x1 - x0 - 12), 10, bold=True),
         )
 
         self.add_hitbox(x0, y0, x1, y1, "vfader", {"zctrl": zctrl, "y0": ty0, "y1": ty1})
