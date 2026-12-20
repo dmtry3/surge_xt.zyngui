@@ -154,6 +154,19 @@ class SurgeXTWidgetTests(unittest.TestCase):
         self.assertIsNone(w._picker)
         self.assertEqual(w._osc_type_idx(1), 2)
 
+        # Press-hold-drag-release mode: press stepper, drag over item 4, release -> selects 4
+        pick_hb = [hb for hb in w.hitboxes if hb[4] == "osc_type_pick"][0]
+        px, py = (pick_hb[0] + pick_hb[2]) * 0.5, (pick_hb[1] + pick_hb[3]) * 0.5
+        w._on_press(types.SimpleNamespace(x=px, y=py))
+        self.assertIsNotNone(w._picker)
+        item4 = [hb for hb in w.hitboxes if hb[4] == "picker_item" and hb[5] == 4][0]
+        ix, iy = (item4[0] + item4[2]) * 0.5, (item4[1] + item4[3]) * 0.5
+        w._on_drag(types.SimpleNamespace(x=ix, y=iy))
+        self.assertEqual(w._picker["hover_idx"], 4)
+        w._on_release(types.SimpleNamespace(x=ix, y=iy))
+        self.assertIsNone(w._picker)
+        self.assertEqual(w._osc_type_idx(1), 4)
+
 
 if __name__ == "__main__":
     unittest.main()
