@@ -1387,7 +1387,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self.draw_pill(mid_x - btn_w, by0, mid_x, by0 + nav_h, "▶", False, accent, "osc_type_step", (oi, 1))
         self.draw_rounded_rect(
             x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h,
-            radius=9.0, fill=self.pal["lcd"], outline=accent, width=1,
+            radius=9.0, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1,
         )
         osc_txt = f"O{oi}: {t_name} ▾"
         c.create_text(
@@ -1488,7 +1488,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "flt_type_step", (fi, 1))
         self.draw_rounded_rect(
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
-            radius=9.0, fill=self.pal["lcd"], outline=accent, width=1,
+            radius=9.0, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1,
         )
         flt_txt = f"F{fi}: {f_name} ▾"
         c.create_text(
@@ -1767,7 +1767,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self.draw_pill(x1 - btn_w, ny0, x1, ny0 + nav_h, "▶", False, accent, "fx_type_step", (cur_key, 1))
         self.draw_rounded_rect(
             x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h,
-            radius=9.0, fill=self.pal["lcd"], outline=accent if fxt_idx > 0 else self.pal["border"], width=1,
+            radius=9.0, fill=self.pal["panel_hi"], outline=self.pal["border_hi"] if fxt_idx > 0 else self.pal["border"], width=1,
         )
         fx_txt = f"FX {cur_lbl}: {fxt_name} ▾"
         c.create_text(
