@@ -201,7 +201,7 @@ def _filter_curve_mode(type_name):
 class zynthian_widget_surge_xt(ZynthianTouchWidget):
     """Surge XT Hybrid Synth widget built on ZynthianTouchWidget."""
 
-    SHOW_ENCODER_BADGES = True
+    SHOW_ENCODER_BADGES = False
 
     def _enc_color(self, accent=None):
         return SURGE_TEAL
@@ -1085,7 +1085,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         h = max(30.0, y1 - y0)
         compact = h < 66.0
         pad = 9 if compact else 12
-        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
         if compact:
             text_y = y0 + max(10.0, h * 0.28)
             cy = y0 + h * 0.72
@@ -1160,7 +1160,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         h = max(30.0, y1 - y0)
         compact = h < 66.0
         pad = 9 if compact else 12
-        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
         if compact:
             text_y = y0 + max(10.0, h * 0.28)
             cy = y0 + h * 0.72
@@ -1288,7 +1288,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
 
         pad = 12
-        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
+        lbl_x0 = self._enc_label_x0(x0, pad, enc_idx)
         cy = (y0 + y1) * 0.5
         # LED indicator pill on right
         pill_w = min(74.0, (x1 - x0) * 0.34)
