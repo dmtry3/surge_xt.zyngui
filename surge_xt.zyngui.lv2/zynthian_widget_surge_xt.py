@@ -1175,6 +1175,93 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         h = max(1, int(self.height))
         return max(40, min(48, int(h * 0.11)))
 
+    def _draw_macro_knobs_icon(self, bx0, y0, bx1, y1, active, accent):
+        """Draw a compact 2x2 rotary-knob icon for the Macro header tab."""
+        c = self.widget_canvas
+        cx = (bx0 + bx1) * 0.5
+        cy = (y0 + y1) * 0.5 - (1 if active else 0)
+        tw = max(12.0, bx1 - bx0)
+        th = max(12.0, y1 - y0)
+        r = max(3.2, min(5.2, min(tw * 0.16, th * 0.125)))
+        off = r * 1.45
+        ring_col = self.pal["text"] if active else self.pal["dim"]
+        fill_col = self.pal["panel"] if active else self.pal["track"]
+        ptr_col = accent if active else self.pal["dim"]
+        knobs = (
+            (-1.0, -1.0, -2.1),
+            (1.0, -1.0, -0.7),
+            (-1.0, 1.0, -1.5),
+            (1.0, 1.0, -0.4),
+        )
+        for sx, sy, ang in knobs:
+            kx = cx + sx * off
+            ky = cy + sy * off
+            c.create_oval(
+                kx - r, ky - r, kx + r, ky + r,
+                fill=fill_col, outline=ring_col, width=1.4,
+            )
+            c.create_line(
+                kx, ky,
+                kx + math.cos(ang) * (r - 0.5),
+                ky + math.sin(ang) * (r - 0.5),
+                fill=ptr_col, width=1.6,
+            )
+
+    def draw_header_tabs(
+        self,
+        x0,
+        y0,
+        x1,
+        y1,
+        sections=None,
+        active_idx=None,
+        left_slot=None,
+        right_slot=None,
+        gap=4,
+    ):
+        """Draw the 1st-level section tab bar with a 2x2 knob icon for Macro."""
+        c = self.widget_canvas
+        sections = self._sections if sections is None else sections
+        active_idx = self.active_section_idx if active_idx is None else active_idx
+        tx0, tx1 = x0, x1
+
+        if left_slot is not None:
+            lw, lbl, active, col, kind, payload = left_slot
+            self.draw_pill(tx0, y0, tx0 + lw, y1, lbl, active, col, kind, payload)
+            tx0 += lw + 6
+
+        if right_slot is not None:
+            rw, lbl, active, col, kind, payload = right_slot
+            self.draw_pill(tx1 - rw, y0, tx1, y1, lbl, active, col, kind, payload)
+            tx1 -= rw + 6
+
+        if not sections:
+            return
+        c.create_rectangle(tx0, y0, tx1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        n = len(sections)
+        inner_pad = 2
+        tw = max(24.0, (tx1 - tx0 - 2 * inner_pad - gap * (n - 1)) / n)
+        for i, sec in enumerate(sections):
+            bx0 = tx0 + inner_pad + i * (tw + gap)
+            bx1 = bx0 + tw
+            active = (i == active_idx)
+            col = self.pal["accent"]
+            if active:
+                c.create_rectangle(bx0, y0 + 2, bx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(bx0 + 3, y1 - 4, bx1 - 3, y1 - 1, fill=col, outline="")
+            if sec.title == "Macro":
+                self._draw_macro_knobs_icon(bx0, y0, bx1, y1, active, col)
+            else:
+                fsz = max(8, min(13, int((y1 - y0) * 0.34)))
+                c.create_text(
+                    (bx0 + bx1) * 0.5,
+                    (y0 + y1) * 0.5 - (1 if active else 0),
+                    text=sec.title,
+                    fill=self.pal["text"] if active else self.pal["dim"],
+                    font=self.fit_font(sec.title, max(8, tw - 6), fsz, bold=active),
+                )
+            self.add_hitbox(bx0, y0, bx1, y1, "section", i)
+
     def draw_frame(self):
         w, h = self.width, self.height
         if w < 80 or h < 60:
