@@ -196,27 +196,31 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         accent = SURGE_BLUE if self.scene == 1 else SURGE_ORANGE
         accent_hi = SURGE_BLUE_HI if self.scene == 1 else SURGE_ORANGE_HI
         self.pal = {
-            "bg": "#0b0f16",
-            "panel": "#131a26",
-            "panel_hi": "#1e293b",
-            "bevel": "#27354c",
-            "lcd": "#070b11",
-            "border": "#2a374d",
-            "border_hi": "#526a8f",
-            "cap": "#2b394f",
-            "cap_hi": "#89a1c4",
-            "grid": "#1a2436",
-            "track": "#080c12",
+            "bg": "#1a1b1d",
+            "panel": "#2e2e2e",
+            "panel_hi": "#3a3d41",
+            "bevel": "#484b50",
+            "lcd": "#0e0e0f",
+            "border": "#44474c",
+            "border_hi": "#686c73",
+            "cap": "#3d4045",
+            "cap_hi": "#9da2aa",
+            "grid": "#222427",
+            "track": "#1c1d1f",
             "accent": accent,
             "accent_hi": accent_hi,
             "signal": SURGE_TEAL,
             "amber": SURGE_ORANGE_HI,
-            "text": "#f2f5fa",
-            "text_sub": "#b4c2d6",
-            "dim": "#6e809b",
+            "text": "#f0f2f5",
+            "text_sub": "#c2c6cc",
+            "dim": "#858990",
             "warn": SURGE_ORANGE,
             "error": "#f05a5a",
         }
+        try:
+            self.widget_canvas.configure(bg=self.pal["bg"])
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Controller Resolution & Declarative Section Map
