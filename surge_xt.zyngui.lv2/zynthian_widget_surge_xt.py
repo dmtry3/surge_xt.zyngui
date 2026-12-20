@@ -940,32 +940,26 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         )
         return bx0
 
-    def _draw_surge_slider_cap(self, cx, cy, cap_h, accent):
-        """Signature Surge XT circular slider handle (dark metallic disc with accent center dot)."""
+    def _draw_surge_slider_cap(self, cx, cy, cap_h, accent, vertical=False):
+        """Authentic Surge XT circular handle: solid accent disc with dark center notch."""
         c = self.widget_canvas
         r = max(8.5, min(11.5, cap_h * 0.48))
         # Subtle drop shadow
         c.create_oval(
-            cx - r - 1.0, cy - r, cx + r + 1.0, cy + r + 2.0,
+            cx - r - 1.0, cy - r + 0.5, cx + r + 1.0, cy + r + 2.0,
             fill="#04070c", outline="",
         )
-        # Main circular metallic handle
+        # Solid Surge XT colored circle with dark rim
         c.create_oval(
             cx - r, cy - r, cx + r, cy + r,
-            fill=self.pal["cap"], outline=self.pal["cap_hi"], width=1.6,
+            fill=accent, outline="#0c1018", width=1.6,
         )
-        # Inner recessed ring
-        ir = r * 0.62
-        c.create_oval(
-            cx - ir, cy - ir, cx + ir, cy + ir,
-            fill=self.pal["panel"], outline=self.pal["border_hi"], width=1.0,
-        )
-        # Glowing Surge accent center dot
-        dr = max(2.2, r * 0.28)
-        c.create_oval(
-            cx - dr, cy - dr, cx + dr, cy + dr,
-            fill=accent, outline="",
-        )
+        # Crisp dark notch: vertical '|' on horizontal sliders, horizontal '-' on vertical faders
+        notch = r * 0.48
+        if vertical:
+            c.create_line(cx - notch, cy, cx + notch, cy, fill="#11161f", width=2.2)
+        else:
+            c.create_line(cx, cy - notch, cx, cy + notch, fill="#11161f", width=2.2)
 
     def draw_slider(
         self,
@@ -1006,30 +1000,29 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         tx0 = x0 + pad + 4
         tx1 = x1 - pad - 4
-        ty0 = top + 32.0
-        ty1 = min(y1 - 12.0, ty0 + track_h)
+        ty0 = top + 34.0
+        ty1 = min(y1 - 14.0, ty0 + 4.0)
         cy = (ty0 + ty1) * 0.5
 
-        # Scale ticks along the groove (Surge XT style)
-        for k in range(1, 8):
+        # Scale ticks above the thin dark groove (Surge XT Dark skin style)
+        for k in range(0, 9):
             gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            c.create_line(gx, ty0 - 4, gx, ty0 - 1, fill=self.pal["border"], width=1)
-            c.create_line(gx, ty1 + 1, gx, ty1 + 4, fill=self.pal["border"], width=1)
+            tlen = 5 if k in (0, 4, 8) else 3
+            c.create_line(gx, ty0 - tlen - 3, gx, ty0 - 3, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
 
-        # Recessed groove
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        # Thin dark recessed slot
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
         fx1 = tx0 + (tx1 - tx0) * norm
         if fx1 > tx0 + 2:
-            c.create_rectangle(tx0 + 1, ty0 + 1, fx1, ty1 - 1, fill=accent, outline="")
-            c.create_line(tx0 + 1, ty0 + 1, fx1, ty0 + 1, fill=self.pal["accent_hi"], width=1)
+            c.create_line(tx0 + 1, cy, fx1, cy, fill=mix_hex("#05080d", accent, 0.45), width=2)
 
         dnorm = self._default_norm(zctrl)
         if dnorm is not None:
             dx = tx0 + (tx1 - tx0) * dnorm
-            c.create_line(dx, ty0 - 5, dx, ty1 + 5, fill=self.pal["dim"], width=1)
+            c.create_line(dx, ty1 + 2, dx, ty1 + 6, fill=self.pal["dim"], width=1)
 
-        thumb_x = max(tx0 + 8, min(tx1 - 8, fx1))
-        self._draw_surge_slider_cap(thumb_x, cy, track_h + 13.0, accent)
+        thumb_x = max(tx0 + 9, min(tx1 - 9, fx1))
+        self._draw_surge_slider_cap(thumb_x, cy, 20.0, accent, vertical=False)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1073,26 +1066,25 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         tx0 = x0 + pad + 4
         tx1 = x1 - pad - 4
-        ty0 = top + 32.0
-        ty1 = min(y1 - 12.0, ty0 + track_h)
+        ty0 = top + 34.0
+        ty1 = min(y1 - 14.0, ty0 + 4.0)
         cy = (ty0 + ty1) * 0.5
 
-        for k in range(1, 8):
+        for k in range(0, 9):
             gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            c.create_line(gx, ty0 - 4, gx, ty0 - 1, fill=self.pal["border"], width=1)
-            c.create_line(gx, ty1 + 1, gx, ty1 + 4, fill=self.pal["border"], width=1)
+            tlen = 5 if k in (0, 4, 8) else 3
+            c.create_line(gx, ty0 - tlen - 3, gx, ty0 - 3, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
 
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
         cx = tx0 + (tx1 - tx0) * max(0.0, min(1.0, float(center)))
         vx = tx0 + (tx1 - tx0) * norm
         fx0, fx1 = (cx, vx) if vx >= cx else (vx, cx)
         if fx1 - fx0 > 1.5:
-            c.create_rectangle(fx0, ty0 + 1, fx1, ty1 - 1, fill=accent, outline="")
-            c.create_line(fx0, ty0 + 1, fx1, ty0 + 1, fill=self.pal["accent_hi"], width=1)
+            c.create_line(fx0, cy, fx1, cy, fill=mix_hex("#05080d", accent, 0.55), width=2)
         c.create_line(cx, ty0 - 6, cx, ty1 + 6, fill=self.pal["text_sub"], width=1)
 
-        thumb_x = max(tx0 + 8, min(tx1 - 8, vx))
-        self._draw_surge_slider_cap(thumb_x, cy, track_h + 13.0, accent)
+        thumb_x = max(tx0 + 9, min(tx1 - 9, vx))
+        self._draw_surge_slider_cap(thumb_x, cy, 20.0, accent, vertical=False)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1130,24 +1122,24 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         ty0 = y0 + 30
         ty1 = y1 - 32
-        slot_w = max(7.0, min(9.0, (x1 - x0) * 0.16))
+        slot_w = 4.0
         tx0 = cx - slot_w * 0.5
         tx1 = cx + slot_w * 0.5
 
-        for k in range(1, 8):
+        for k in range(0, 9):
             gy = ty1 - (ty1 - ty0) * (k / 8.0)
-            tlen = 7 if k == 4 else 4
-            c.create_line(tx0 - tlen - 2, gy, tx0 - 2, gy, fill=self.pal["border"], width=1)
-            c.create_line(tx1 + 2, gy, tx1 + tlen + 2, gy, fill=self.pal["border"], width=1)
+            tlen = 5 if k in (0, 4, 8) else 3
+            c.create_line(tx0 - tlen - 4, gy, tx0 - 4, gy, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
+            c.create_line(tx1 + 4, gy, tx1 + tlen + 4, gy, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
 
-        c.create_rectangle(tx0, ty0, tx1, ty1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
         fy0 = ty1 - (ty1 - ty0) * norm
         if ty1 > fy0 + 2:
-            c.create_rectangle(tx0 + 1, fy0, tx1 - 1, ty1 - 1, fill=accent, outline="")
+            c.create_line(cx, fy0, cx, ty1 - 1, fill=mix_hex("#05080d", accent, 0.45), width=2)
 
-        # Surge XT circular vertical fader handle
+        # Authentic Surge XT circular vertical fader handle with horizontal notch
         cap_y = max(ty0 + 9, min(ty1 - 9, fy0))
-        self._draw_surge_slider_cap(cx, cap_y, min((x1 - x0) * 0.52, 22.0), accent)
+        self._draw_surge_slider_cap(cx, cap_y, min((x1 - x0) * 0.48, 20.0), accent, vertical=True)
 
         # Bottom LCD readout
         lcd_x0 = x0 + 6
