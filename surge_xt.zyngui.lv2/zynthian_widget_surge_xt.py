@@ -2059,9 +2059,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             is_act = (sub.title == self.active_page_title)
             for idx, z in enumerate(sub.controls):
                 p_i = bank_i * 4 + idx
-                if p_i < len(pnames) and pnames[p_i] == "—":
-                    continue
-                pname = pnames[p_i] if p_i < len(pnames) else f"Param {p_i + 1}"
+                pname = pnames[p_i] if p_i < len(pnames) and pnames[p_i] != "—" else f"Param {p_i + 1}"
                 entries.append((z, pname, idx if is_act else None))
         if not entries:
             return
