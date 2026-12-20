@@ -744,12 +744,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         if cur_title and cur_title in self._page_index_map:
             self.select_page(cur_title)
 
-    def _step_osc_type(self, oi, delta):
+    def _set_osc_type(self, oi, nxt):
         z = self._get_zctrl(f"{{s}}_osc{oi}_type")
         if z is None:
             return
-        cur = _enum_idx(z, len(OSC_TYPES))
-        nxt = (cur + delta) % len(OSC_TYPES)
+        nxt = max(0, min(len(OSC_TYPES) - 1, int(nxt)))
         _set_enum_idx(z, nxt, len(OSC_TYPES))
         pnames = OSC_PARAM_NAMES.get(nxt, OSC_PARAM_NAMES[0])
         sc_tag = "A" if self.scene == 0 else "B"
@@ -758,25 +757,44 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             if zp is not None:
                 zp.short_name = f"{sc_tag}:O{oi} {pname}"
 
+    def _step_osc_type(self, oi, delta):
+        z = self._get_zctrl(f"{{s}}_osc{oi}_type")
+        if z is None:
+            return
+        cur = _enum_idx(z, len(OSC_TYPES))
+        self._set_osc_type(oi, (cur + delta) % len(OSC_TYPES))
+
+    def _set_filter_type(self, fi, nxt):
+        z = self._get_zctrl(f"{{s}}_filter{fi}_type")
+        if z is None:
+            return
+        nxt = max(0, min(len(FILTER_TYPES) - 1, int(nxt)))
+        _set_enum_idx(z, nxt, len(FILTER_TYPES))
+
     def _step_filter_type(self, fi, delta):
         z = self._get_zctrl(f"{{s}}_filter{fi}_type")
         if z is None:
             return
         cur = _enum_idx(z, len(FILTER_TYPES))
-        nxt = (cur + delta) % len(FILTER_TYPES)
-        _set_enum_idx(z, nxt, len(FILTER_TYPES))
+        self._set_filter_type(fi, (cur + delta) % len(FILTER_TYPES))
+
+    def _set_fx_type(self, fx_key, nxt):
+        z = self._get_zctrl(f"{fx_key}_type")
+        if z is None:
+            return
+        nxt = max(0, min(len(FX_TYPES) - 1, int(nxt)))
+        _set_enum_idx(z, nxt, len(FX_TYPES))
+        for sl, fk in self._fx_slots():
+            if fk == fx_key:
+                self._sync_fx_short_names(fx_key, sl)
+                break
 
     def _step_fx_type(self, fx_key, delta):
         z = self._get_zctrl(f"{fx_key}_type")
         if z is None:
             return
         cur = _enum_idx(z, len(FX_TYPES))
-        nxt = (cur + delta) % len(FX_TYPES)
-        _set_enum_idx(z, nxt, len(FX_TYPES))
-        for sl, fk in self._fx_slots():
-            if fk == fx_key:
-                self._sync_fx_short_names(fx_key, sl)
-                break
+        self._set_fx_type(fx_key, (cur + delta) % len(FX_TYPES))
 
     def _toggle_eco(self):
         """Cycle CPU-saving mode: Off -> ECO -> ECO+ -> Off (restores original values)."""
@@ -841,13 +859,42 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             oi, delta = payload
             self._step_osc_type(oi, delta)
             return True
+        if kind == "osc_type_pick":
+            oi = payload
+            self.open_picker(
+                f"Osc {oi} Type",
+                OSC_TYPES,
+                self._osc_type_idx(oi),
+                lambda idx, _oi=oi: self._set_osc_type(_oi, idx),
+            )
+            return True
         if kind == "flt_type_step":
             fi, delta = payload
             self._step_filter_type(fi, delta)
             return True
+        if kind == "flt_type_pick":
+            fi = payload
+            z_ft = self._get_zctrl(f"{{s}}_filter{fi}_type")
+            self.open_picker(
+                f"Filter {fi} Type",
+                FILTER_TYPES,
+                _enum_idx(z_ft, len(FILTER_TYPES)),
+                lambda idx, _fi=fi: self._set_filter_type(_fi, idx),
+            )
+            return True
         if kind == "fx_type_step":
             fx_key, delta = payload
             self._step_fx_type(fx_key, delta)
+            return True
+        if kind == "fx_type_pick":
+            cur_key, cur_lbl = payload
+            z_t = self._get_zctrl(f"{cur_key}_type")
+            self.open_picker(
+                f"FX {cur_lbl} Type",
+                FX_TYPES,
+                _enum_idx(z_t, len(FX_TYPES)),
+                lambda idx, _fk=cur_key: self._set_fx_type(_fk, idx),
+            )
             return True
         if kind == "lfo_shape_set":
             lfo_global, idx = payload
@@ -1395,12 +1442,14 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h,
             fill=self.pal["lcd"], outline=accent, width=1,
         )
+        osc_txt = f"O{oi}: {t_name} ▾"
         c.create_text(
             (x0 + mid_x) * 0.5, by0 + nav_h * 0.5,
-            text=f"O{oi}: {t_name}",
+            text=osc_txt,
             fill=accent,
-            font=self.fit_font(f"O{oi}: {t_name}", mid_x - x0 - 2 * btn_w - 14, 13, bold=True),
+            font=self.fit_font(osc_txt, mid_x - x0 - 2 * btn_w - 14, 13, bold=True),
         )
+        self.add_hitbox(x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h, "osc_type_pick", oi)
 
         self.draw_slider(
             x0, by0 + nav_h + gap, mid_x, by0 + top_h,
@@ -1494,12 +1543,14 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
             fill=self.pal["lcd"], outline=accent, width=1,
         )
+        flt_txt = f"F{fi}: {f_name} ▾"
         c.create_text(
             (x0 + mid_x) * 0.5, y0 + nav_h * 0.5,
-            text=f"F{fi}: {f_name}",
+            text=flt_txt,
             fill=accent,
-            font=self.fit_font(f"F{fi}: {f_name}", mid_x - x0 - 2 * btn_w - 14, 12, bold=True),
+            font=self.fit_font(flt_txt, mid_x - x0 - 2 * btn_w - 14, 12, bold=True),
         )
+        self.add_hitbox(x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h, "flt_type_pick", fi)
 
         z_cut = self._get_zctrl(f"{{s}}_filter{fi}_cutoff")
         z_res = self._get_zctrl(f"{{s}}_filter{fi}_resonance")
@@ -1704,12 +1755,14 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h,
             fill=self.pal["lcd"], outline=accent if fxt_idx > 0 else self.pal["border"], width=1,
         )
+        fx_txt = f"FX {cur_lbl}: {fxt_name} ▾"
         c.create_text(
             (x0 + x1) * 0.5, ny0 + nav_h * 0.5,
-            text=f"FX {cur_lbl}: {fxt_name}",
+            text=fx_txt,
             fill=accent if fxt_idx > 0 else self.pal["dim"],
-            font=self.fit_font(f"FX {cur_lbl}: {fxt_name}", x1 - x0 - 2 * btn_w - 16, 13, bold=True),
+            font=self.fit_font(fx_txt, x1 - x0 - 2 * btn_w - 16, 13, bold=True),
         )
+        self.add_hitbox(x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h, "fx_type_pick", (cur_key, cur_lbl))
 
         # Render 2x2 grid with live effect-specific parameter names
         pnames = self._fx_param_names(cur_key)

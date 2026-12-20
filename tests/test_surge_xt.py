@@ -56,7 +56,8 @@ def _make_surge_processor(tmod):
         add(f"{sc}_filter2_cutoff", value=0.7)
         add(f"{sc}_filter2_resonance", value=0.1)
         for oi in (1, 2, 3):
-            add(f"{sc}_osc{oi}_type", value=0, vmin=0, vmax=11, default=0, is_integer=True)
+            add(f"{sc}_osc{oi}_type", value=0, vmin=0, vmax=11, default=0, is_integer=True,
+                labels=[f"Osc{k}" for k in range(12)], ticks=list(range(12)))
             add(f"{sc}_osc{oi}_pitch", value=0.5)
             add(f"{sc}_osc{oi}_octave", value=0.5)
             add(f"{sc}_osc{oi}_param1", value=0.5)
@@ -139,6 +140,19 @@ class SurgeXTWidgetTests(unittest.TestCase):
         before = len(w.widget_canvas.items)
         w.refresh_gui()
         self.assertEqual(len(w.widget_canvas.items), before)
+
+    def test_osc_type_center_tap_opens_picker(self):
+        import types
+        _, _, w = self._make()
+        w.select_section(1)  # Osc
+        w.redraw()
+        pick_hb = [hb for hb in w.hitboxes if hb[4] == "osc_type_pick"][0]
+        w._on_press(types.SimpleNamespace(x=(pick_hb[0] + pick_hb[2]) * 0.5, y=(pick_hb[1] + pick_hb[3]) * 0.5))
+        self.assertIsNotNone(w._picker)
+        item2 = [hb for hb in w.hitboxes if hb[4] == "picker_item" and hb[5] == 2][0]
+        w._on_press(types.SimpleNamespace(x=(item2[0] + item2[2]) * 0.5, y=(item2[1] + item2[3]) * 0.5))
+        self.assertIsNone(w._picker)
+        self.assertEqual(w._osc_type_idx(1), 2)
 
 
 if __name__ == "__main__":
