@@ -1009,19 +1009,23 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     # ------------------------------------------------------------------
 
     def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None, enc_idx=None):
-        """Hardware beveled Surge XT module panel with top highlight and teal encoder-binding rail/badge."""
+        """Hardware beveled Surge XT module panel with top highlight and subtle teal encoder rail/badge."""
         c = self.widget_canvas
         enc_col = SURGE_TEAL
         c.create_rectangle(
             x0, y0, x1, y1,
             fill=self.pal["panel"],
-            outline=mix_hex(self.pal["border"], enc_col, 0.14) if active else self.pal["border"],
+            outline=mix_hex(self.pal["border"], enc_col, 0.05) if active else self.pal["border"],
             width=1,
         )
         # Subtle top bevel highlight
         c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
         if active:
-            c.create_rectangle(x0 + 1, y0 + 2, x0 + 4, y1 - 2, fill=enc_col, outline="")
+            c.create_rectangle(
+                x0 + 1, y0 + 3, x0 + 3, y1 - 3,
+                fill=mix_hex(self.pal["panel"], enc_col, 0.35),
+                outline="",
+            )
             if enc_idx is not None:
                 bx0, by0 = x0 + 6, y0 + 4
                 bw, bh = 13, 13
@@ -1232,9 +1236,19 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         norm = zctrl_norm(zctrl)
 
         active = enc_idx is not None
-        self._draw_surge_card(x0, y0, x1, y1, active=False, accent=accent)
+        c.create_rectangle(
+            x0, y0, x1, y1,
+            fill=self.pal["panel"],
+            outline=mix_hex(self.pal["border"], SURGE_TEAL, 0.05) if active else self.pal["border"],
+            width=1,
+        )
+        c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
         if active:
-            c.create_rectangle(x0 + 2, y0 + 1, x1 - 2, y0 + 4, fill=SURGE_TEAL, outline="")
+            c.create_rectangle(
+                x0 + 2, y0 + 1, x1 - 2, y0 + 3,
+                fill=mix_hex(self.pal["panel"], SURGE_TEAL, 0.35),
+                outline="",
+            )
 
         cx = (x0 + x1) * 0.5
         inner_w = max(18, x1 - x0 - 8)
