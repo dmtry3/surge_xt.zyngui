@@ -3,7 +3,7 @@ icon: "Art/zui_control_widget_surge_xt.png"
 author: "dmtry3"
 license: "GPL-3.0-or-later"
 source_url: "https://github.com/dmtry3/surge_xt.zyngui.git"
-size: "100 KB"
+size: "104 KB"
 content: "zynthian-plugins/lv2-widgets/surge_xt.zyngui.lv2"
 description: |
   Touch workstation widget for the Surge XT LV2 synthesizer on Zynthian Tomita.

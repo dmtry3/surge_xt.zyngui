@@ -165,6 +165,28 @@ def _fmt_bipolar_pct(zctrl):
     return f"{v:+d}%" if v != 0 else "0%"
 
 
+def _fmt_octave(zctrl):
+    octv = int(round(zctrl_norm(zctrl) * 6)) - 3
+    return f"{octv:+d} oct" if octv != 0 else "0 oct"
+
+
+def _fmt_semitones(zctrl):
+    st = (zctrl_norm(zctrl) - 0.5) * 24.0
+    if abs(st) < 0.05:
+        return "0.0 st"
+    return f"{st:+.1f} st"
+
+
+def _fmt_voices(zctrl):
+    v = max(1, min(16, int(round(1 + zctrl_norm(zctrl) * 15))))
+    return f"{v} v"
+
+
+def _fmt_sync(zctrl):
+    st = zctrl_norm(zctrl) * 60.0
+    return f"+{st:.1f} st" if st >= 0.05 else "Off"
+
+
 def _filter_curve_mode(type_name):
     t = str(type_name or "").upper()
     if "HP" in t:
@@ -986,20 +1008,30 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     # Signature Surge XT Styled Controls (overrides ZynthianTouchWidget)
     # ------------------------------------------------------------------
 
-    def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None):
-        """Hardware beveled Surge XT module panel with top highlight and LED rail."""
+    def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None, enc_idx=None):
+        """Hardware beveled Surge XT module panel with top highlight and teal encoder-binding rail/badge."""
         c = self.widget_canvas
-        accent = accent or self.pal["accent"]
+        enc_col = SURGE_TEAL
         c.create_rectangle(
             x0, y0, x1, y1,
             fill=self.pal["panel"],
-            outline=self.pal["border_hi"] if active else self.pal["border"],
+            outline=mix_hex(self.pal["border_hi"], enc_col, 0.35) if active else self.pal["border"],
             width=1,
         )
         # Subtle top bevel highlight
         c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
         if active:
-            c.create_rectangle(x0 + 1, y0 + 2, x0 + 4, y1 - 2, fill=accent, outline="")
+            c.create_rectangle(x0 + 1, y0 + 2, x0 + 4, y1 - 2, fill=enc_col, outline="")
+            if enc_idx is not None:
+                bx0, by0 = x0 + 6, y0 + 4
+                bw, bh = 13, 13
+                c.create_rectangle(bx0, by0, bx0 + bw, by0 + bh, fill=mix_hex(self.pal["panel"], enc_col, 0.25), outline=enc_col, width=1)
+                c.create_text(
+                    bx0 + bw * 0.5, by0 + bh * 0.5,
+                    text=str(int(enc_idx) + 1),
+                    fill=enc_col,
+                    font=self.fit_font("4", bw - 2, 8, bold=True),
+                )
 
     def _draw_lcd_value(self, x1, cy, text, max_w, fsz, accent=None):
         """Clean right-aligned Surge XT parameter value readout without a dark backing box."""
@@ -1054,12 +1086,13 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         val_txt = format_zctrl_value(zctrl, fmt=fmt)
         norm = zctrl_norm(zctrl)
 
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
         h = max(30.0, y1 - y0)
         compact = h < 66.0
         pad = 9 if compact else 12
+        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
         if compact:
-            text_y = y0 + max(9.0, h * 0.28)
+            text_y = y0 + max(10.0, h * 0.28)
             cy = y0 + h * 0.72
             ty0, ty1 = cy - 2.0, cy + 2.0
             val_fsz, lbl_fsz = 10, 10
@@ -1076,9 +1109,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             cap_h = 20.0
 
         lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 4))
+        lbl_w = max(24.0, lcd_x0 - (lbl_x0 + 4))
         c.create_text(
-            x0 + pad, text_y, text=lbl,
+            lbl_x0, text_y, text=lbl,
             fill=self.pal["text_sub"], anchor="w",
             font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
         )
@@ -1128,12 +1161,13 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         val_txt = format_zctrl_value(zctrl, fmt=fmt)
         norm = zctrl_norm(zctrl)
 
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
         h = max(30.0, y1 - y0)
         compact = h < 66.0
         pad = 9 if compact else 12
+        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
         if compact:
-            text_y = y0 + max(9.0, h * 0.28)
+            text_y = y0 + max(10.0, h * 0.28)
             cy = y0 + h * 0.72
             ty0, ty1 = cy - 2.0, cy + 2.0
             val_fsz, lbl_fsz = 10, 10
@@ -1150,9 +1184,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             cap_h = 20.0
 
         lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 4))
+        lbl_w = max(24.0, lcd_x0 - (lbl_x0 + 4))
         c.create_text(
-            x0 + pad, text_y, text=lbl,
+            lbl_x0, text_y, text=lbl,
             fill=self.pal["text_sub"], anchor="w",
             font=self.fit_font(lbl, lbl_w, lbl_fsz, bold=True),
         )
@@ -1200,7 +1234,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         active = enc_idx is not None
         self._draw_surge_card(x0, y0, x1, y1, active=False, accent=accent)
         if active:
-            c.create_rectangle(x0 + 2, y0 + 1, x1 - 2, y0 + 4, fill=accent, outline="")
+            c.create_rectangle(x0 + 2, y0 + 1, x1 - 2, y0 + 4, fill=SURGE_TEAL, outline="")
 
         cx = (x0 + x1) * 0.5
         inner_w = max(18, x1 - x0 - 8)
@@ -1246,9 +1280,10 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         accent = accent or self.pal["accent"]
         lbl = label if label is not None else getattr(zctrl, "short_name", None) or getattr(zctrl, "name", "")
         is_on = zctrl_norm(zctrl) >= 0.5
-        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
+        self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent, enc_idx=enc_idx)
 
         pad = 12
+        lbl_x0 = x0 + (23 if enc_idx is not None else pad)
         cy = (y0 + y1) * 0.5
         # LED indicator pill on right
         pill_w = min(74.0, (x1 - x0) * 0.34)
@@ -1272,10 +1307,10 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             font=self.fit_font("OFF", pill_w - 8, 11, bold=True),
         )
         c.create_text(
-            x0 + pad, cy, text=lbl,
+            lbl_x0, cy, text=lbl,
             fill=self.pal["text"] if is_on else self.pal["text_sub"],
             anchor="w",
-            font=self.fit_font(lbl, max(24, px0 - (x0 + pad + 8)), 12, bold=True),
+            font=self.fit_font(lbl, max(24, px0 - (lbl_x0 + 6)), 12, bold=True),
         )
         self.add_hitbox(x0, y0, x1, y1, "toggle", {"zctrl": zctrl})
 
@@ -1341,11 +1376,45 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             )
 
     def draw_section_tab_content(self, bx0, y0, bx1, y1, sec, active, accent):
-        """Use the 2x2 mini rotary-knob icon for Macro; standard text for all other tabs."""
+        """Use the 2x2 mini rotary-knob icon for Macro; uniform font sizing for all tabs."""
         if sec.title == "Macro":
             self._draw_macro_knobs_icon(bx0, y0, bx1, y1, active, accent)
-        else:
-            super().draw_section_tab_content(bx0, y0, bx1, y1, sec, active, accent)
+            return
+        c = self.widget_canvas
+        fsz = max(9, min(12, int((y1 - y0) * 0.30)))
+        c.create_text(
+            (bx0 + bx1) * 0.5,
+            (y0 + y1) * 0.5 - (1 if active else 0),
+            text=sec.title,
+            fill=self.pal["text"] if active else self.pal["dim"],
+            font=self.fit_font(sec.title, max(10, bx1 - bx0 - 2), fsz, bold=active),
+        )
+
+    def _draw_eco_toggle(self, x0, y0, x1, y1):
+        """Render ECO / ECO+ as a mode toggle button with a glowing LED dot (not a tab underline)."""
+        c = self.widget_canvas
+        eco_lbl = "ECO+" if self.eco_level >= 2 else "ECO"
+        active = self.eco_level > 0
+        led_col = SURGE_ORANGE_HI if self.eco_level >= 2 else (SURGE_TEAL if self.eco_level == 1 else self.pal["dim"])
+        fill = mix_hex(self.pal["panel"], led_col, 0.22) if active else self.pal["track"]
+        outline = led_col if active else self.pal["border"]
+        c.create_rectangle(x0, y0, x1, y1, fill=fill, outline=outline, width=1.5 if active else 1)
+        cy = (y0 + y1) * 0.5
+        dot_x = x0 + 9.0
+        dot_r = 3.2
+        c.create_oval(
+            dot_x - dot_r, cy - dot_r, dot_x + dot_r, cy + dot_r,
+            fill=led_col if active else "",
+            outline=led_col, width=1.3,
+        )
+        fsz = max(8, min(11, int((y1 - y0) * 0.27)))
+        c.create_text(
+            (dot_x + dot_r + 2 + x1 - 2) * 0.5, cy,
+            text=eco_lbl,
+            fill=self.pal["text"] if active else self.pal["dim"],
+            font=self.fit_font(eco_lbl, max(12, x1 - dot_x - 8), fsz, bold=active),
+        )
+        self.add_hitbox(x0, y0, x1, y1, "eco_toggle", None)
 
     def draw_frame(self):
         w, h = self.width, self.height
@@ -1356,18 +1425,18 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         hdr_h = self.header_height()
         sc_lbl = "A" if self.scene == 0 else "B"
         sc_col = SURGE_ORANGE if self.scene == 0 else SURGE_BLUE
-        eco_lbl = "ECO+" if self.eco_level >= 2 else "ECO"
-        eco_active = self.eco_level > 0
-        eco_col = SURGE_ORANGE_HI if self.eco_level >= 2 else (SURGE_TEAL if self.eco_level == 1 else self.pal["border"])
+        eco_w = 56
         self.draw_header_tabs(
             pad,
             pad,
-            w - pad,
+            w - pad - eco_w - 5,
             pad + hdr_h,
-            left_slot=(42, sc_lbl, True, sc_col, "scene_toggle", None),
-            right_slot=(54, eco_lbl, eco_active, eco_col, "eco_toggle", None),
-            gap=3,
+            left_slot=(38, sc_lbl, True, sc_col, "scene_toggle", None),
+            right_slot=None,
+            gap=2,
+            min_tab_w=42.0,
         )
+        self._draw_eco_toggle(w - pad - eco_w, pad, w - pad, pad + hdr_h)
         body_y0 = pad + hdr_h + gap
         if self.is_fallback_page:
             self.draw_fallback_page(pad, body_y0, w - pad, h - pad)
@@ -1450,8 +1519,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     def _draw_segmented_pair_bar(self, x0, y0, x1, y1, accent, left_items, right_items, right_frac=0.38):
         c = self.widget_canvas
         gap = 4
+        split_gap = 12
         right_w = max(144, int((x1 - x0) * right_frac))
-        left_x1 = x1 - right_w - 8
+        left_x1 = x1 - right_w - split_gap
         fsz = max(11, min(14, int((y1 - y0) * 0.32)))
 
         c.create_rectangle(x0, y0, left_x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
@@ -1470,8 +1540,12 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             )
             self.add_hitbox(bx0, y0, bx1, y1, "subpage", page_title)
 
+        # Subtle vertical divider between left selector and right sub-mode tabs
+        div_x = left_x1 + split_gap * 0.5
+        c.create_line(div_x, y0 + 6, div_x, y1 - 6, fill=self.pal["border_hi"], width=1)
+
         rx0 = x1 - right_w
-        c.create_rectangle(rx0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        c.create_rectangle(rx0, y0, x1, y1, fill=mix_hex(self.pal["track"], self.pal["panel"], 0.45), outline=self.pal["border_hi"], width=1)
         n_r = max(1, len(right_items))
         rw = (right_w - 4 - gap * (n_r - 1)) / float(n_r)
         for i, (lbl, sel, page_title) in enumerate(right_items):
@@ -1502,8 +1576,8 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         t_name = OSC_TYPES[t_idx]
         pnames = OSC_PARAM_NAMES.get(t_idx, OSC_PARAM_NAMES[0])
 
-        # Compact top row: Type stepper + Param 0 on left, Live Waveform on right
-        top_h = max(84.0, (y1 - by0) * 0.34)
+        # Compact top row: Type stepper + Param 0 on left, Live Waveform + KeyTrk/Retrig pills on right
+        top_h = max(92.0, (y1 - by0) * 0.34)
         mid_x = x0 + (x1 - x0) * 0.50
         nav_h = 34
         btn_w = 40
@@ -1526,39 +1600,60 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         self.draw_slider(
             x0, by0 + nav_h + gap, mid_x, by0 + top_h,
             self._get_zctrl(f"{{s}}_osc{oi}_param0"),
-            label=pnames[0], accent=accent, enc_idx=1 if shape_act else None,
+            label=pnames[0], accent=accent, enc_idx=1 if shape_act else None, fmt=_fmt_pct,
         )
-        self._draw_osc_wave(mid_x + gap, by0, x1, by0 + top_h, oi, t_idx, accent)
 
-        # Bottom dense 2x5 grid: remaining 10 oscillator params (Shape P1-2, Pitch 4, Extra 4)
+        # Right side of top row: Live Waveform + compact KeyTrk / Retrig toggle pills underneath
+        tog_h = 26.0
+        wave_y1 = by0 + top_h - tog_h - 4.0
+        self._draw_osc_wave(mid_x + gap, by0, x1, wave_y1, oi, t_idx, accent)
+        z_kt = self._get_zctrl(f"{{s}}_osc{oi}_keytrack")
+        z_rt = self._get_zctrl(f"{{s}}_osc{oi}_retrigger")
+        rx0 = mid_x + gap
+        tw_half = (x1 - rx0 - 4.0) * 0.5
+        if z_kt is not None:
+            kt_on = zctrl_norm(z_kt) >= 0.5
+            self.draw_pill(
+                rx0, wave_y1 + 4.0, rx0 + tw_half, by0 + top_h,
+                f"KeyTrk: {'ON' if kt_on else 'OFF'}", kt_on, accent, "toggle", {"zctrl": z_kt},
+            )
+        if z_rt is not None:
+            rt_on = zctrl_norm(z_rt) >= 0.5
+            self.draw_pill(
+                rx0 + tw_half + 4.0, wave_y1 + 4.0, x1, by0 + top_h,
+                f"Retrig: {'ON' if rt_on else 'OFF'}", rt_on, accent, "toggle", {"zctrl": z_rt},
+            )
+
+        # Bottom spacious 2x4 grid: 8 continuous oscillator params with real physical units
         gy0 = by0 + top_h + gap
         pitch_act = self.active_page_title == f"Osc: O{oi} Pitch"
         extra_act = self.active_page_title == f"Osc: O{oi} Extra"
+        is_uni = t_idx in (0, 1, 2, 3, 4, 9, 10)
+        p4_fmt = _fmt_sync if pnames[4] == "Sync" else _fmt_pct
+        p6_fmt = _fmt_voices if (is_uni and pnames[6] == "Voices") else _fmt_pct
         items = [
-            (self._get_zctrl(f"{{s}}_osc{oi}_param1"), pnames[1], 2 if shape_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_param2"), pnames[2], 3 if shape_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_octave"), "Octave", 0 if pitch_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_pitch"), "Pitch", 1 if pitch_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_param5"), pnames[5], 2 if pitch_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_param6"), pnames[6], 3 if pitch_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_param3"), pnames[3], 0 if extra_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_param4"), pnames[4], 1 if extra_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_keytrack"), "KeyTrk", 2 if extra_act else None),
-            (self._get_zctrl(f"{{s}}_osc{oi}_retrigger"), "Retrig", 3 if extra_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param1"), pnames[1], 2 if shape_act else None, _fmt_pct, False),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param2"), pnames[2], 3 if shape_act else None, _fmt_pct, False),
+            (self._get_zctrl(f"{{s}}_osc{oi}_octave"), "Octave", 0 if pitch_act else None, _fmt_octave, True),
+            (self._get_zctrl(f"{{s}}_osc{oi}_pitch"), "Pitch", 1 if pitch_act else None, _fmt_semitones, True),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param5"), pnames[5], 2 if pitch_act else None, _fmt_pct, False),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param6"), pnames[6], 3 if pitch_act else None, p6_fmt, False),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param3"), pnames[3], 0 if extra_act else None, _fmt_pct, False),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param4"), pnames[4], 1 if extra_act else None, p4_fmt, False),
         ]
-        items = [(z, l, e) for z, l, e in items if z is not None]
+        items = [(z, l, e, fm, bp) for z, l, e, fm, bp in items if z is not None]
         cols = 2
         rows = max(1, (len(items) + 1) // 2)
         cw = (x1 - x0 - gap) * 0.5
-        ch = (y1 - gy0 - 4.0 * (rows - 1)) / float(rows)
-        for pos, (z, lbl, eidx) in enumerate(items):
+        ch = (y1 - gy0 - 5.0 * (rows - 1)) / float(rows)
+        for pos, (z, lbl, eidx, fm, is_bp) in enumerate(items):
             r, ci = divmod(pos, cols)
             cx0 = x0 + ci * (cw + gap)
-            cy0 = gy0 + r * (ch + 4.0)
-            if getattr(z, "is_toggle", False):
-                self.draw_toggle(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx)
+            cy0 = gy0 + r * (ch + 5.0)
+            if is_bp:
+                self.draw_bipolar_slider(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx, fmt=fm)
             else:
-                self.draw_slider(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx)
+                self.draw_slider(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx, fmt=fm)
 
     def _draw_osc_wave(self, x0, y0, x1, y1, oi, t_idx, accent):
         c = self.widget_canvas
