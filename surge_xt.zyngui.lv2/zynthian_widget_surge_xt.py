@@ -201,6 +201,11 @@ def _filter_curve_mode(type_name):
 class zynthian_widget_surge_xt(ZynthianTouchWidget):
     """Surge XT Hybrid Synth widget built on ZynthianTouchWidget."""
 
+    SHOW_ENCODER_BADGES = True
+
+    def _enc_color(self, accent=None):
+        return SURGE_TEAL
+
     def __init__(self, parent):
         super().__init__(parent)
         self.scene = 0  # 0 = Scene A (orange), 1 = Scene B (blue)
@@ -1011,31 +1016,17 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     def _draw_surge_card(self, x0, y0, x1, y1, active=False, accent=None, enc_idx=None):
         """Hardware beveled Surge XT module panel with top highlight and subtle teal encoder rail/badge."""
         c = self.widget_canvas
-        enc_col = SURGE_TEAL
+        enc_col = self._enc_color(accent)
         c.create_rectangle(
             x0, y0, x1, y1,
             fill=self.pal["panel"],
-            outline=mix_hex(self.pal["border"], enc_col, 0.05) if active else self.pal["border"],
+            outline=self._card_outline(active, accent),
             width=1,
         )
         # Subtle top bevel highlight
         c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
         if active:
-            c.create_rectangle(
-                x0 + 1, y0 + 3, x0 + 3, y1 - 3,
-                fill=mix_hex(self.pal["panel"], enc_col, 0.35),
-                outline="",
-            )
-            if enc_idx is not None:
-                bx0, by0 = x0 + 6, y0 + 4
-                bw, bh = 13, 13
-                c.create_rectangle(bx0, by0, bx0 + bw, by0 + bh, fill=mix_hex(self.pal["panel"], enc_col, 0.25), outline=enc_col, width=1)
-                c.create_text(
-                    bx0 + bw * 0.5, by0 + bh * 0.5,
-                    text=str(int(enc_idx) + 1),
-                    fill=enc_col,
-                    font=self.fit_font("4", bw - 2, 8, bold=True),
-                )
+            self._draw_active_bar(x0, y0, y1, True, accent, enc_idx=enc_idx)
 
     def _draw_lcd_value(self, x1, cy, text, max_w, fsz, accent=None):
         """Clean right-aligned Surge XT parameter value readout without a dark backing box."""
@@ -1239,14 +1230,14 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         c.create_rectangle(
             x0, y0, x1, y1,
             fill=self.pal["panel"],
-            outline=mix_hex(self.pal["border"], SURGE_TEAL, 0.05) if active else self.pal["border"],
+            outline=self._card_outline(active, accent),
             width=1,
         )
         c.create_line(x0 + 1, y0 + 1, x1 - 1, y0 + 1, fill=self.pal["bevel"], width=1)
         if active:
             c.create_rectangle(
                 x0 + 2, y0 + 1, x1 - 2, y0 + 3,
-                fill=mix_hex(self.pal["panel"], SURGE_TEAL, 0.35),
+                fill=mix_hex(self.pal["panel"], self._enc_color(accent), self.ENC_BAR_MIX),
                 outline="",
             )
 
@@ -1595,11 +1586,13 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         mid_x = x0 + (x1 - x0) * 0.50
         nav_h = 34
         btn_w = 40
+        shape_act = self.active_page_title == f"Osc: O{oi} Shape"
         self.draw_pill(x0, by0, x0 + btn_w, by0 + nav_h, "◀", False, accent, "osc_type_step", (oi, -1))
         self.draw_pill(mid_x - btn_w, by0, mid_x, by0 + nav_h, "▶", False, accent, "osc_type_step", (oi, 1))
         self.draw_rounded_rect(
             x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h,
-            radius=9.0, fill=self.pal["panel"], outline=self.pal["border"], width=1,
+            radius=9.0, fill=self.pal["panel"],
+            outline=self._card_outline(shape_act, accent), width=1,
         )
         osc_txt = f"O{oi}: {t_name} ▾"
         c.create_text(
@@ -1610,7 +1603,6 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         )
         self.add_hitbox(x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h, "osc_type_pick", oi)
 
-        shape_act = self.active_page_title == f"Osc: O{oi} Shape"
         self.draw_slider(
             x0, by0 + nav_h + gap, mid_x, by0 + top_h,
             self._get_zctrl(f"{{s}}_osc{oi}_param0"),
@@ -1780,6 +1772,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             accent=accent,
             fmt_cut=_fmt_surge_cutoff,
             fmt_res=_fmt_pct,
+            active_enc=True,
         )
 
         rx0 = mid_x + gap
@@ -1972,7 +1965,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         cur_sh = _enum_idx(z_sh, len(LFO_SHAPES))
         top_h = max(104.0, (y1 - by0) * 0.48)
 
-        self._draw_surge_card(x0, by0, x1, by0 + top_h, active=True, accent=accent)
+        self._draw_surge_card(x0, by0, x1, by0 + top_h, active=True, accent=accent, enc_idx=0)
         pad = 10
         lbl_txt = f"{'Scene LFO' if base_idx >= 6 else 'Voice LFO'} {cur_local + 1} Shape"
         c.create_text(
