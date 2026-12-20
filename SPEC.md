@@ -41,6 +41,6 @@ Surge XT exposes no LV2 output control ports for widget telemetry. The widget vi
 
 ## Open questions / release checklist
 
-- [ ] Capture fresh 800×480 screenshot on Zynthian (`zyn_device.sh shot` → `zyn_device.sh package . <png>`) into `package/Art/zui_control_widget_surge_xt.png`.
+- [x] Capture fresh 800×480 screenshot on Zynthian (`zyn_device.sh shot` → `zyn_device.sh package . <png>`) into `package/Art/zui_control_widget_surge_xt.png`.
 - [ ] Push repository to `https://github.com/dmtry3/surge_xt.zyngui` and tag `v0.1.0`.
 - [ ] Run `tools/package_pr.py v0.1.0 --dry-run` and submit PR to `zynthian/zynthian-packages` (`Widgets/Surge XT UI`).
