@@ -1294,7 +1294,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         py1 = cy + pill_h * 0.5
         c.create_rectangle(
             px0, py0, px1, py1,
-            fill=mix_hex(accent, self.pal["panel"], 0.72) if is_on else self.pal["lcd"],
+            fill=mix_hex(accent, self.pal["panel"], 0.72) if is_on else self.pal["panel"],
             outline=accent if is_on else self.pal["border"],
             width=1,
         )
