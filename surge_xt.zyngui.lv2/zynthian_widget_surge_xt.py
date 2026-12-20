@@ -196,24 +196,24 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         accent = SURGE_BLUE if self.scene == 1 else SURGE_ORANGE
         accent_hi = SURGE_BLUE_HI if self.scene == 1 else SURGE_ORANGE_HI
         self.pal = {
-            "bg": "#1e2023",
-            "panel": "#2b2d31",
-            "panel_hi": "#383b40",
-            "bevel": "#45484f",
-            "lcd": "#0e0f11",
-            "border": "#41444a",
-            "border_hi": "#676c75",
-            "cap": "#3d4046",
-            "cap_hi": "#9ca1a9",
-            "grid": "#24262a",
-            "track": "#181a1c",
+            "bg": "#1c2026",
+            "panel": "#2c323b",
+            "panel_hi": "#3a424d",
+            "bevel": "#49525f",
+            "lcd": "#0e1116",
+            "border": "#444d59",
+            "border_hi": "#687485",
+            "cap": "#414a56",
+            "cap_hi": "#9da8b8",
+            "grid": "#232830",
+            "track": "#161a20",
             "accent": accent,
             "accent_hi": accent_hi,
             "signal": SURGE_TEAL,
             "amber": SURGE_ORANGE_HI,
-            "text": "#f2f4f7",
-            "text_sub": "#c5c9d0",
-            "dim": "#888d96",
+            "text": "#f2f5f8",
+            "text_sub": "#c2cbd6",
+            "dim": "#8591a1",
             "warn": SURGE_ORANGE,
             "error": "#f05a5a",
         }
@@ -1055,17 +1055,28 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         norm = zctrl_norm(zctrl)
 
         self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
-        pad = 12
-        h = max(36.0, y1 - y0)
-        track_h = max(7.0, min(9.0, h * 0.12))
-        block_h = 26.0 + 16.0 + track_h
-        top = y0 + max(8.0, (h - block_h) * 0.5)
-        text_y = top + 11.0
+        h = max(30.0, y1 - y0)
+        compact = h < 66.0
+        pad = 9 if compact else 12
+        if compact:
+            text_y = y0 + max(9.0, h * 0.28)
+            cy = y0 + h * 0.72
+            ty0, ty1 = cy - 2.0, cy + 2.0
+            val_fsz, lbl_fsz = 10, 10
+            cap_h = max(14.0, min(17.0, h * 0.36))
+        else:
+            block_h = 26.0 + 16.0 + 8.0
+            top = y0 + max(8.0, (h - block_h) * 0.5)
+            text_y = top + 11.0
+            ty0 = top + 34.0
+            ty1 = min(y1 - 14.0, ty0 + 4.0)
+            cy = (ty0 + ty1) * 0.5
+            val_fsz = 12 if h >= 72 else 10
+            lbl_fsz = 11 if h >= 72 else 10
+            cap_h = 20.0
 
-        val_fsz = 12 if h >= 72 else 10
-        lbl_fsz = 11 if h >= 72 else 10
-        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(54.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 6))
+        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
+        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 4))
         c.create_text(
             x0 + pad, text_y, text=lbl,
             fill=self.pal["text_sub"], anchor="w",
@@ -1074,15 +1085,12 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         tx0 = x0 + pad + 4
         tx1 = x1 - pad - 4
-        ty0 = top + 34.0
-        ty1 = min(y1 - 14.0, ty0 + 4.0)
-        cy = (ty0 + ty1) * 0.5
 
         # Scale ticks above the thin dark groove (Surge XT Dark skin style)
         for k in range(0, 9):
             gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            tlen = 5 if k in (0, 4, 8) else 3
-            c.create_line(gx, ty0 - tlen - 3, gx, ty0 - 3, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
+            tlen = (4 if k in (0, 4, 8) else 2) if compact else (5 if k in (0, 4, 8) else 3)
+            c.create_line(gx, ty0 - tlen - 2, gx, ty0 - 2, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
 
         # Thin dark recessed slot
         c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
@@ -1093,10 +1101,10 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         dnorm = self._default_norm(zctrl)
         if dnorm is not None:
             dx = tx0 + (tx1 - tx0) * dnorm
-            c.create_line(dx, ty1 + 2, dx, ty1 + 6, fill=self.pal["dim"], width=1)
+            c.create_line(dx, ty1 + 2, dx, ty1 + (4 if compact else 6), fill=self.pal["dim"], width=1)
 
-        thumb_x = max(tx0 + 9, min(tx1 - 9, fx1))
-        self._draw_surge_slider_cap(thumb_x, cy, 20.0, accent, vertical=False)
+        thumb_x = max(tx0 + 8, min(tx1 - 8, fx1))
+        self._draw_surge_slider_cap(thumb_x, cy, cap_h, accent, vertical=False)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1121,17 +1129,28 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         norm = zctrl_norm(zctrl)
 
         self._draw_surge_card(x0, y0, x1, y1, active=(enc_idx is not None), accent=accent)
-        pad = 12
-        h = max(36.0, y1 - y0)
-        track_h = max(7.0, min(9.0, h * 0.12))
-        block_h = 26.0 + 16.0 + track_h
-        top = y0 + max(8.0, (h - block_h) * 0.5)
-        text_y = top + 11.0
+        h = max(30.0, y1 - y0)
+        compact = h < 66.0
+        pad = 9 if compact else 12
+        if compact:
+            text_y = y0 + max(9.0, h * 0.28)
+            cy = y0 + h * 0.72
+            ty0, ty1 = cy - 2.0, cy + 2.0
+            val_fsz, lbl_fsz = 10, 10
+            cap_h = max(14.0, min(17.0, h * 0.36))
+        else:
+            block_h = 26.0 + 16.0 + 8.0
+            top = y0 + max(8.0, (h - block_h) * 0.5)
+            text_y = top + 11.0
+            ty0 = top + 34.0
+            ty1 = min(y1 - 14.0, ty0 + 4.0)
+            cy = (ty0 + ty1) * 0.5
+            val_fsz = 12 if h >= 72 else 10
+            lbl_fsz = 11 if h >= 72 else 10
+            cap_h = 20.0
 
-        val_fsz = 12 if h >= 72 else 10
-        lbl_fsz = 11 if h >= 72 else 10
-        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(54.0, (x1 - x0) * 0.42), val_fsz, accent)
-        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 6))
+        lcd_x0 = self._draw_lcd_value(x1 - pad, text_y, val_txt, max(44.0, (x1 - x0) * 0.42), val_fsz, accent)
+        lbl_w = max(24.0, lcd_x0 - (x0 + pad + 4))
         c.create_text(
             x0 + pad, text_y, text=lbl,
             fill=self.pal["text_sub"], anchor="w",
@@ -1140,14 +1159,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
 
         tx0 = x0 + pad + 4
         tx1 = x1 - pad - 4
-        ty0 = top + 34.0
-        ty1 = min(y1 - 14.0, ty0 + 4.0)
-        cy = (ty0 + ty1) * 0.5
 
         for k in range(0, 9):
             gx = tx0 + (tx1 - tx0) * (k / 8.0)
-            tlen = 5 if k in (0, 4, 8) else 3
-            c.create_line(gx, ty0 - tlen - 3, gx, ty0 - 3, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
+            tlen = (4 if k in (0, 4, 8) else 2) if compact else (5 if k in (0, 4, 8) else 3)
+            c.create_line(gx, ty0 - tlen - 2, gx, ty0 - 2, fill=self.pal["border_hi"] if k in (0, 4, 8) else self.pal["border"], width=1)
 
         c.create_rectangle(tx0, ty0, tx1, ty1, fill="#05080d", outline=self.pal["border"], width=1)
         cx = tx0 + (tx1 - tx0) * max(0.0, min(1.0, float(center)))
@@ -1155,10 +1171,10 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         fx0, fx1 = (cx, vx) if vx >= cx else (vx, cx)
         if fx1 - fx0 > 1.5:
             c.create_line(fx0, cy, fx1, cy, fill=mix_hex("#05080d", accent, 0.55), width=2)
-        c.create_line(cx, ty0 - 6, cx, ty1 + 6, fill=self.pal["text_sub"], width=1)
+        c.create_line(cx, ty0 - 5, cx, ty1 + 5, fill=self.pal["text_sub"], width=1)
 
-        thumb_x = max(tx0 + 9, min(tx1 - 9, vx))
-        self._draw_surge_slider_cap(thumb_x, cy, 20.0, accent, vertical=False)
+        thumb_x = max(tx0 + 8, min(tx1 - 8, vx))
+        self._draw_surge_slider_cap(thumb_x, cy, cap_h, accent, vertical=False)
 
         self.add_hitbox(x0, y0, x1, y1, "slider", {"zctrl": zctrl, "x0": tx0, "x1": tx1})
 
@@ -1358,34 +1374,78 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         else:
             self.draw_custom_body(pad, body_y0, w - pad, h - pad)
 
+    def _subpage_by_title(self, sec, title):
+        for s in sec.subpages:
+            if s.title == title:
+                return s
+        return None
+
+    def _draw_group_bar(self, x0, y0, x1, y1, accent, items):
+        """Draw a single full-width segmented bar: items = [(label, is_active, target_page_title), ...]."""
+        c = self.widget_canvas
+        gap = 4
+        c.create_rectangle(x0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
+        n = max(1, len(items))
+        bw = (x1 - x0 - 4 - gap * (n - 1)) / float(n)
+        fsz = max(9, min(13, int((y1 - y0) * 0.33)))
+        for i, (lbl, sel, page_title) in enumerate(items):
+            bx0 = x0 + 2 + i * (bw + gap)
+            bx1 = bx0 + bw
+            if sel:
+                c.create_rectangle(bx0, y0 + 2, bx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
+                c.create_rectangle(bx0 + 3, y1 - 4, bx1 - 3, y1 - 2, fill=accent, outline="")
+            c.create_text(
+                (bx0 + bx1) * 0.5, (y0 + y1) * 0.5, text=lbl,
+                fill=self.pal["text"] if sel else self.pal["dim"],
+                font=self.fit_font(lbl, max(10, bw - 6), fsz, bold=sel),
+            )
+            self.add_hitbox(bx0, y0, bx1, y1, "subpage", page_title)
+
     def draw_custom_body(self, x0, y0, x1, y1):
         if not (0 <= self.active_section_idx < len(self._sections)):
             self.draw_fallback_page(x0, y0, x1, y1)
             return
         sec = self._sections[self.active_section_idx]
         accent = self.pal["accent"]
-        gap = 6
+        gap = 5
         sub_h = self._subbar_height()
 
-        if sec.title == "Osc":
-            self._draw_osc_body(x0, y0, x1, y1, accent, sub_h, gap)
-        elif sec.title == "Flt" and self.active_subpage_idx in (0, 1):
-            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
-            self._draw_filter_body(x0, y0 + sub_h + gap, x1, y1, accent, self.active_subpage_idx + 1)
+        if sec.title == "Macro":
+            self._draw_macro_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
+        elif sec.title == "Osc":
+            self._draw_osc_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
+        elif sec.title == "Flt":
+            self._draw_flt_section(x0, y0, x1, y1, accent, sub_h, gap, sec)
         elif sec.title == "Env":
-            self._draw_env_body(x0, y0, x1, y1, accent, sub_h, gap)
+            self._draw_env_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
         elif sec.title == "LFO":
             self._draw_lfo_body(x0, y0, x1, y1, accent, sub_h, gap, "LFO", 0, "L", self.lfo_idx)
         elif sec.title == "SLFO":
             self._draw_lfo_body(x0, y0, x1, y1, accent, sub_h, gap, "SLFO", 6, "SL", self.slfo_idx)
         elif sec.title == "FX":
-            self._draw_fx_body(x0, y0, x1, y1, accent, sub_h, gap)
-        elif sec.title == "Mix" and self.active_page_title in ("Mix: Osc", "Mix: Sends", "Mix: FX Ret", "Mix: Master"):
-            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
-            self._draw_mix_faders(x0, y0 + sub_h + gap, x1, y1, accent)
+            self._draw_fx_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
+        elif sec.title == "Mix":
+            self._draw_mix_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
         else:
             self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
             self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+
+    def _draw_macro_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
+        """Dense 8-control Macro screens: Macros 1-8 | Play & Voice | Global & Sys."""
+        groups = [
+            ("Macros 1-8", ("Macro: M 1-4", "Macro: M 5-8")),
+            ("Play / Voice", ("Macro: Play", "Macro: Voice")),
+            ("Global / Sys", ("Macro: Global", "Macro: System")),
+        ]
+        cur_g = 0
+        for gi, (_, titles) in enumerate(groups):
+            if self.active_page_title in titles:
+                cur_g = gi
+                break
+        bar_items = [(lbl, gi == cur_g, titles[0]) for gi, (lbl, titles) in enumerate(groups)]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
+        subs = [self._subpage_by_title(sec, t) for t in groups[cur_g][1]]
+        self.draw_multi_quad_grid(x0, y0 + sub_h + gap, x1, y1, subs, accent=accent, cols=2)
 
     def _draw_segmented_pair_bar(self, x0, y0, x1, y1, accent, left_items, right_items, right_frac=0.38):
         c = self.widget_canvas
@@ -1428,36 +1488,25 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             self.add_hitbox(mx0, y0, mx1, y1, "subpage", page_title)
 
     # ------------------------------------------------------------------
-    # Oscillator Tab
+    # Oscillator Tab (All params for OSC 1/2/3 on one dense screen)
     # ------------------------------------------------------------------
 
-    def _draw_osc_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+    def _draw_osc_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
         oi = self.osc_idx + 1
-        banks = ("Shape", "Pitch", "Extra")
-        cur_bank = "Shape"
-        for b in banks:
-            if self.active_page_title.endswith(f" {b}"):
-                cur_bank = b
-                break
-        left_items = [(f"OSC {i}", i == oi, f"Osc: O{i} {cur_bank}") for i in range(1, 4)]
-        right_items = [(b, b == cur_bank, f"Osc: O{oi} {b}") for b in banks]
-        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.45)
+        bar_items = [(f"OSC {i}", i == oi, f"Osc: O{i} Shape") for i in range(1, 4)]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
 
         by0 = y0 + sub_h + gap
-        if cur_bank != "Shape":
-            self.draw_control_grid(x0, by0, x1, y1, accent=accent)
-            return
-
         c = self.widget_canvas
         t_idx = self._osc_type_idx(oi)
         t_name = OSC_TYPES[t_idx]
         pnames = OSC_PARAM_NAMES.get(t_idx, OSC_PARAM_NAMES[0])
 
-        top_h = max(100.0, (y1 - by0) * 0.48)
-        mid_x = x0 + (x1 - x0) * 0.48
-
-        nav_h = 40
-        btn_w = 44
+        # Compact top row: Type stepper + Param 0 on left, Live Waveform on right
+        top_h = max(84.0, (y1 - by0) * 0.34)
+        mid_x = x0 + (x1 - x0) * 0.50
+        nav_h = 34
+        btn_w = 40
         self.draw_pill(x0, by0, x0 + btn_w, by0 + nav_h, "◀", False, accent, "osc_type_step", (oi, -1))
         self.draw_pill(mid_x - btn_w, by0, mid_x, by0 + nav_h, "▶", False, accent, "osc_type_step", (oi, 1))
         self.draw_rounded_rect(
@@ -1469,30 +1518,47 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             (x0 + mid_x) * 0.5, by0 + nav_h * 0.5,
             text=osc_txt,
             fill=accent,
-            font=self.fit_font(osc_txt, mid_x - x0 - 2 * btn_w - 14, 13, bold=True),
+            font=self.fit_font(osc_txt, mid_x - x0 - 2 * btn_w - 14, 12, bold=True),
         )
         self.add_hitbox(x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h, "osc_type_pick", oi)
 
+        shape_act = self.active_page_title == f"Osc: O{oi} Shape"
         self.draw_slider(
             x0, by0 + nav_h + gap, mid_x, by0 + top_h,
             self._get_zctrl(f"{{s}}_osc{oi}_param0"),
-            label=pnames[0], accent=accent, enc_idx=1,
+            label=pnames[0], accent=accent, enc_idx=1 if shape_act else None,
         )
-
         self._draw_osc_wave(mid_x + gap, by0, x1, by0 + top_h, oi, t_idx, accent)
 
-        row2_y0 = by0 + top_h + gap
-        hw = (x1 - x0 - gap) * 0.5
-        self.draw_slider(
-            x0, row2_y0, x0 + hw, y1,
-            self._get_zctrl(f"{{s}}_osc{oi}_param1"),
-            label=pnames[1], accent=accent, enc_idx=2,
-        )
-        self.draw_slider(
-            x0 + hw + gap, row2_y0, x1, y1,
-            self._get_zctrl(f"{{s}}_osc{oi}_param2"),
-            label=pnames[2], accent=accent, enc_idx=3,
-        )
+        # Bottom dense 2x5 grid: remaining 10 oscillator params (Shape P1-2, Pitch 4, Extra 4)
+        gy0 = by0 + top_h + gap
+        pitch_act = self.active_page_title == f"Osc: O{oi} Pitch"
+        extra_act = self.active_page_title == f"Osc: O{oi} Extra"
+        items = [
+            (self._get_zctrl(f"{{s}}_osc{oi}_param1"), pnames[1], 2 if shape_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param2"), pnames[2], 3 if shape_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_octave"), "Octave", 0 if pitch_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_pitch"), "Pitch", 1 if pitch_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param5"), pnames[5], 2 if pitch_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param6"), pnames[6], 3 if pitch_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param3"), pnames[3], 0 if extra_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_param4"), pnames[4], 1 if extra_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_keytrack"), "KeyTrk", 2 if extra_act else None),
+            (self._get_zctrl(f"{{s}}_osc{oi}_retrigger"), "Retrig", 3 if extra_act else None),
+        ]
+        items = [(z, l, e) for z, l, e in items if z is not None]
+        cols = 2
+        rows = max(1, (len(items) + 1) // 2)
+        cw = (x1 - x0 - gap) * 0.5
+        ch = (y1 - gy0 - 4.0 * (rows - 1)) / float(rows)
+        for pos, (z, lbl, eidx) in enumerate(items):
+            r, ci = divmod(pos, cols)
+            cx0 = x0 + ci * (cw + gap)
+            cy0 = gy0 + r * (ch + 4.0)
+            if getattr(z, "is_toggle", False):
+                self.draw_toggle(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx)
+            else:
+                self.draw_slider(cx0, cy0, cx0 + cw, cy0 + ch, z, label=lbl, accent=accent, enc_idx=eidx)
 
     def _draw_osc_wave(self, x0, y0, x1, y1, oi, t_idx, accent):
         c = self.widget_canvas
@@ -1549,13 +1615,33 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     # Filter Tab
     # ------------------------------------------------------------------
 
+    def _draw_flt_section(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
+        """Filter section: Filter 1 | Filter 2 | Route & HP/FB (8 controls at once)."""
+        is_f1 = self.active_page_title == "Flt: F1"
+        is_f2 = self.active_page_title == "Flt: F2"
+        is_rt = not (is_f1 or is_f2)
+        bar_items = [
+            ("Filter 1", is_f1, "Flt: F1"),
+            ("Filter 2", is_f2, "Flt: F2"),
+            ("Route / HP / FB", is_rt, "Flt: Route"),
+        ]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
+        by0 = y0 + sub_h + gap
+        if is_f1:
+            self._draw_filter_body(x0, by0, x1, y1, accent, 1)
+        elif is_f2:
+            self._draw_filter_body(x0, by0, x1, y1, accent, 2)
+        else:
+            subs = [self._subpage_by_title(sec, "Flt: Route"), self._subpage_by_title(sec, "Flt: HP/FB")]
+            self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
+
     def _draw_filter_body(self, x0, y0, x1, y1, accent, fi):
         c = self.widget_canvas
-        gap = 8
-        mid_x = x0 + (x1 - x0) * 0.56
+        gap = 6
+        mid_x = x0 + (x1 - x0) * 0.54
 
-        nav_h = 40
-        btn_w = 44
+        nav_h = 38
+        btn_w = 42
         z_ft = self._get_zctrl(f"{{s}}_filter{fi}_type")
         f_idx = _enum_idx(z_ft, len(FILTER_TYPES))
         f_name = FILTER_TYPES[f_idx]
@@ -1588,80 +1674,101 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         )
 
         rx0 = mid_x + gap
-        rh = (y1 - y0 - gap) * 0.5
+        z_sub = self._get_zctrl(f"{{s}}_filter{fi}_subtype")
+        n_rows = 3 if z_sub is not None else 2
+        rh = (y1 - y0 - gap * (n_rows - 1)) / float(n_rows)
         self.draw_bipolar_slider(
             rx0, y0, x1, y0 + rh,
             self._get_zctrl(f"{{s}}_filter{fi}_envmod"),
             label=f"F{fi} EnvMod", accent=accent, enc_idx=2, fmt=_fmt_bipolar_pct,
         )
         self.draw_slider(
-            rx0, y0 + rh + gap, x1, y1,
+            rx0, y0 + rh + gap, x1, y0 + 2 * rh + gap,
             self._get_zctrl(f"{{s}}_filter{fi}_keytrack"),
             label=f"F{fi} KeyTrk", accent=accent, enc_idx=3, fmt=_fmt_pct,
         )
+        if z_sub is not None:
+            self.draw_auto_control(
+                rx0, y0 + 2 * (rh + gap), x1, y1,
+                z_sub, accent=accent, enc_idx=None,
+            )
 
     # ------------------------------------------------------------------
-    # Envelope Tab
+    # Envelope Tab (Dual Amp + Flt EG side-by-side like real Surge XT)
     # ------------------------------------------------------------------
 
-    def _draw_env_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+    def _draw_single_adsr_panel(self, x0, y0, x1, y1, env_num, title, accent, is_active):
         c = self.widget_canvas
-        is_flt = "Flt" in self.active_page_title
-        is_shape = "Shape" in self.active_page_title
-        env_num = 2 if is_flt else 1
-        cur_mode = "Shape" if is_shape else "ADSR"
-        cur_target = "Flt" if is_flt else "Amp"
+        gap = 4.0
+        gy1 = y0 + max(58.0, (y1 - y0) * 0.33)
+        c.create_rectangle(
+            x0, y0, x1, gy1,
+            fill=self.pal["lcd"],
+            outline=accent if is_active else self.pal["border"],
+            width=1.5 if is_active else 1,
+        )
+        c.create_text(
+            x0 + 8, y0 + 11, text=title,
+            fill=accent if is_active else self.pal["text_sub"],
+            anchor="w", font=self.fit_font(title, (x1 - x0) * 0.6, 10, bold=True),
+        )
+        z_a = self._get_zctrl(f"{{s}}_env{env_num}_attack")
+        z_d = self._get_zctrl(f"{{s}}_env{env_num}_decay")
+        z_s = self._get_zctrl(f"{{s}}_env{env_num}_sustain")
+        z_r = self._get_zctrl(f"{{s}}_env{env_num}_release")
+        atk, dec, sus, rel = zctrl_norm(z_a), zctrl_norm(z_d), zctrl_norm(z_s), zctrl_norm(z_r)
 
-        left_items = [
-            ("AMP ENV", not is_flt, f"Env: Amp {cur_mode}"),
-            ("FLT ENV", is_flt, f"Env: Flt {cur_mode}"),
-        ]
-        right_items = [
-            ("ADSR", not is_shape, f"Env: {cur_target} ADSR"),
-            ("Shape", is_shape, f"Env: {cur_target} Shape"),
-        ]
-        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.38)
-
-        gy0 = y0 + sub_h + gap
-        gy1 = gy0 + max(76.0, (y1 - gy0) * 0.40)
-        c.create_rectangle(x0, gy0, x1, gy1, fill=self.pal["lcd"], outline=self.pal["border"], width=1)
-        for i in range(1, 4):
-            gy = gy0 + (gy1 - gy0) * i / 4.0
-            c.create_line(x0 + 1, gy, x1 - 1, gy, fill=self.pal["grid"], width=1)
-
-        atk = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_attack"))
-        dec = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_decay"))
-        sus = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_sustain"))
-        rel = zctrl_norm(self._get_zctrl(f"{{s}}_env{env_num}_release"))
-
-        pad_x, pad_y = 14.0, 12.0
+        pad_x, pad_y = 10.0, 8.0
         base_y = gy1 - pad_y
-        top_y = gy0 + pad_y
-        inner_h = max(16.0, base_y - top_y)
-        inner_w = max(24.0, (x1 - x0) - 2 * pad_x)
-
-        w_a = inner_w * (0.06 + 0.24 * atk)
-        w_d = inner_w * (0.06 + 0.24 * dec)
+        top_y = y0 + 20.0
+        inner_h = max(12.0, base_y - top_y)
+        inner_w = max(20.0, (x1 - x0) - 2 * pad_x)
+        w_a = inner_w * (0.08 + 0.24 * atk)
+        w_d = inner_w * (0.08 + 0.24 * dec)
         w_r = inner_w * (0.08 + 0.24 * rel)
         w_s = max(inner_w * 0.14, inner_w - w_a - w_d - w_r)
-        scale = inner_w / max(1.0, w_a + w_d + w_s + w_r)
-        w_a, w_d, w_s, w_r = w_a * scale, w_d * scale, w_s * scale, w_r * scale
-
-        x_start = x0 + pad_x
-        x_a = x_start + w_a
-        x_d = x_a + w_d
-        x_s = x_d + w_s
-        x_r = x_s + w_r
+        sc = inner_w / max(1.0, w_a + w_d + w_s + w_r)
+        x_st = x0 + pad_x
+        x_a = x_st + w_a * sc
+        x_d = x_a + w_d * sc
+        x_s = x_d + w_s * sc
+        x_r = x_s + w_r * sc
         y_sus = base_y - sus * inner_h
-
-        pts = [x_start, base_y, x_a, top_y, x_d, y_sus, x_s, y_sus, x_r, base_y]
-        poly = [x_start, base_y] + pts + [x_r, base_y]
+        pts = [x_st, base_y, x_a, top_y, x_d, y_sus, x_s, y_sus, x_r, base_y]
+        poly = [x_st, base_y] + pts + [x_r, base_y]
         c.create_polygon(*poly, fill=mix_hex(accent, self.pal["lcd"], 0.78), outline="")
-        c.create_line(*pts, fill=accent, width=2.5)
-        for nx, ny in ((x_a, top_y), (x_d, y_sus), (x_s, y_sus), (x_r, base_y)):
-            c.create_oval(nx - 4, ny - 4, nx + 4, ny + 4, fill=accent, outline=self.pal["text"], width=1)
+        c.create_line(*pts, fill=accent, width=2.0)
 
-        self.draw_control_grid(x0, gy1 + gap, x1, y1, accent=accent)
+        # 4 vertical A D S R faders below the curve
+        fy0 = gy1 + gap
+        ctrls = [("A", z_a), ("D", z_d), ("S", z_s), ("R", z_r)]
+        fw = (x1 - x0 - gap * 3) / 4.0
+        for i, (lbl, z) in enumerate(ctrls):
+            if z is None:
+                continue
+            fx0 = x0 + i * (fw + gap)
+            self.draw_vfader(
+                fx0, fy0, fx0 + fw, y1, z,
+                label=lbl, accent=accent, enc_idx=i if is_active else None,
+            )
+
+    def _draw_env_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
+        is_shape = "Shape" in self.active_page_title
+        bar_items = [
+            ("Amp + Filter ADSR", not is_shape, "Env: Amp ADSR"),
+            ("Amp + Filter Shapes", is_shape, "Env: Amp Shape"),
+        ]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
+        by0 = y0 + sub_h + gap
+        if is_shape:
+            subs = [self._subpage_by_title(sec, "Env: Amp Shape"), self._subpage_by_title(sec, "Env: Flt Shape")]
+            self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
+            return
+        hw = (x1 - x0 - gap) * 0.5
+        amp_act = self.active_page_title == "Env: Amp ADSR"
+        flt_act = self.active_page_title == "Env: Flt ADSR"
+        self._draw_single_adsr_panel(x0, by0, x0 + hw, y1, 1, "AMP EG", accent, amp_act)
+        self._draw_single_adsr_panel(x0 + hw + gap, by0, x1, y1, 2, "FILTER EG", accent, flt_act)
 
     # ------------------------------------------------------------------
     # LFO & SLFO Tabs (Voice LFO 1..6 & Scene LFO 1..6)
@@ -1811,30 +1918,23 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         )
 
     # ------------------------------------------------------------------
-    # FX Tab (Insert 1-2, Send 1-2, Global 1-2 + FX Type Stepper)
+    # FX Tab (All 12 slots + ALL active params on one dense screen)
     # ------------------------------------------------------------------
 
-    def _draw_fx_body(self, x0, y0, x1, y1, accent, sub_h, gap):
+    def _draw_fx_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
         c = self.widget_canvas
         slots = self._fx_slots()
-        banks = ("P1-4", "P5-8", "P9-12")
-        cur_bank = "P1-4"
-        for b in banks:
-            if self.active_page_title.endswith(f" {b}"):
-                cur_bank = b
-                break
         cur_idx = min(self.fx_slot_idx, len(slots) - 1)
         cur_lbl, cur_key = slots[cur_idx]
 
-        left_items = [(sl, i == cur_idx, f"FX: {sl} {cur_bank}") for i, (sl, _) in enumerate(slots)]
-        right_items = [(b, b == cur_bank, f"FX: {cur_lbl} {b}") for b in banks]
-        self._draw_segmented_pair_bar(x0, y0, x1, y0 + sub_h, accent, left_items, right_items, right_frac=0.30)
+        bar_items = [(sl, i == cur_idx, f"FX: {sl} P1-4") for i, (sl, _) in enumerate(slots)]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
 
         # FX Type Stepper Header
         self._sync_fx_short_names(cur_key, cur_lbl)
         ny0 = y0 + sub_h + gap
-        nav_h = 40
-        btn_w = 50
+        nav_h = 34
+        btn_w = 46
         z_t = self._get_zctrl(f"{cur_key}_type")
         fxt_idx = _enum_idx(z_t, len(FX_TYPES))
         fxt_name = FX_TYPES[fxt_idx]
@@ -1849,43 +1949,95 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             (x0 + x1) * 0.5, ny0 + nav_h * 0.5,
             text=fx_txt,
             fill=accent if fxt_idx > 0 else self.pal["dim"],
-            font=self.fit_font(fx_txt, x1 - x0 - 2 * btn_w - 16, 13, bold=True),
+            font=self.fit_font(fx_txt, x1 - x0 - 2 * btn_w - 16, 12, bold=True),
         )
         self.add_hitbox(x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h, "fx_type_pick", (cur_key, cur_lbl))
 
-        # Render 2x2 grid with live effect-specific parameter names
+        # Render ALL active parameters (up to 12) in a crisp 2-column compact grid
         pnames = self._fx_param_names(cur_key)
-        base_p = 0 if cur_bank == "P1-4" else (4 if cur_bank == "P5-8" else 8)
-        ctrls = self.get_active_zctrls()
         gy0 = ny0 + nav_h + gap
-        hw = (x1 - x0 - gap) * 0.5
-        rh = (y1 - gy0 - gap) * 0.5
-        for idx in range(min(4, len(ctrls))):
-            col = idx % 2
-            row = idx // 2
-            cx0 = x0 + col * (hw + gap)
-            cy0 = gy0 + row * (rh + gap)
-            p_i = base_p + idx
-            pname = pnames[p_i] if p_i < len(pnames) and pnames[p_i] != "—" else f"Param {p_i + 1}"
-            self.draw_slider(
-                cx0, cy0, cx0 + hw, cy0 + rh,
-                ctrls[idx], label=pname, accent=accent, enc_idx=idx,
-            )
-
-    # ------------------------------------------------------------------
-    # Mix Tab (4 Vertical Surge Console Faders)
-    # ------------------------------------------------------------------
-
-    def _draw_mix_faders(self, x0, y0, x1, y1, accent):
-        ctrls = self.get_active_zctrls()
-        if not ctrls:
-            self.draw_control_grid(x0, y0, x1, y1, accent=accent)
+        entries = []
+        for bank_i, bname in enumerate(("P1-4", "P5-8", "P9-12")):
+            sub = self._subpage_by_title(sec, f"FX: {cur_lbl} {bname}")
+            if sub is None:
+                continue
+            is_act = (sub.title == self.active_page_title)
+            for idx, z in enumerate(sub.controls):
+                p_i = bank_i * 4 + idx
+                if p_i < len(pnames) and pnames[p_i] == "—":
+                    continue
+                pname = pnames[p_i] if p_i < len(pnames) else f"Param {p_i + 1}"
+                entries.append((z, pname, idx if is_act else None))
+        if not entries:
             return
-        gap = 8
-        n = len(ctrls)
-        fw = (x1 - x0 - gap * (n - 1)) / float(n)
-        for i, z in enumerate(ctrls):
-            fx0 = x0 + i * (fw + gap)
-            lbl = getattr(z, "short_name", None) or getattr(z, "name", f"Ch {i + 1}")
-            col = self.pal["signal"] if i == n - 1 else accent
-            self.draw_vfader(fx0, y0, fx0 + fw, y1, z, label=lbl, accent=col, enc_idx=i)
+        cols = 2
+        rows = max(1, (len(entries) + 1) // 2)
+        hw = (x1 - x0 - gap) * 0.5
+        rh = (y1 - gy0 - 4.0 * (rows - 1)) / float(rows)
+        for pos, (z, pname, eidx) in enumerate(entries):
+            r, col = divmod(pos, cols)
+            cx0 = x0 + col * (hw + gap)
+            cy0 = gy0 + r * (rh + 4.0)
+            self.draw_slider(cx0, cy0, cx0 + hw, cy0 + rh, z, label=pname, accent=accent, enc_idx=eidx)
+
+    # ------------------------------------------------------------------
+    # Mix Tab (6-channel Surge Console with M/S pills + dense sub-views)
+    # ------------------------------------------------------------------
+
+    def _draw_mix_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
+        groups = [
+            ("Channels", ("Mix: Osc", "Mix: Mute", "Mix: Solo", "Mix: Ring M/S")),
+            ("Sends & Ret", ("Mix: Sends", "Mix: FX Ret")),
+            ("Master / FM", ("Mix: Master", "Mix: FM/Ring", "Mix: Tone")),
+            ("Flt Route", ("Mix: Route",)),
+        ]
+        cur_g = 0
+        for gi, (_, titles) in enumerate(groups):
+            if self.active_page_title in titles:
+                cur_g = gi
+                break
+        bar_items = [(lbl, gi == cur_g, titles[0]) for gi, (lbl, titles) in enumerate(groups)]
+        self._draw_group_bar(x0, y0, x1, y0 + sub_h, accent, bar_items)
+        by0 = y0 + sub_h + gap
+
+        if cur_g == 0:
+            # 6 vertical channel faders (Osc 1-3, Noise, Ring 1x2, Ring 2x3) + M/S buttons on top
+            chans = [
+                ("Osc 1", "{s}_level_o1", "{s}_mute_o1", "{s}_solo_o1", 0),
+                ("Osc 2", "{s}_level_o2", "{s}_mute_o2", "{s}_solo_o2", 1),
+                ("Osc 3", "{s}_level_o3", "{s}_mute_o3", "{s}_solo_o3", 2),
+                ("Noise", "{s}_level_noise", "{s}_mute_noise", "{s}_solo_noise", 3),
+                ("1x2", "{s}_level_ring12", "{s}_mute_ring12", "{s}_solo_ring12", None),
+                ("2x3", "{s}_level_ring23", "{s}_mute_ring23", "{s}_solo_ring23", None),
+            ]
+            osc_act = self.active_page_title == "Mix: Osc"
+            fw = (x1 - x0 - gap * (len(chans) - 1)) / float(len(chans))
+            ms_h = 26.0
+            for i, (lbl, lk, mk, sk, eidx) in enumerate(chans):
+                fx0 = x0 + i * (fw + gap)
+                fx1 = fx0 + fw
+                zm = self._get_zctrl(mk)
+                zs = self._get_zctrl(sk)
+                mw = (fw - 3.0) * 0.5
+                if zm is not None:
+                    m_on = zctrl_norm(zm) >= 0.5
+                    self.draw_pill(fx0, by0, fx0 + mw, by0 + ms_h, "M", m_on, self.pal["error"], "toggle", {"zctrl": zm})
+                if zs is not None:
+                    s_on = zctrl_norm(zs) >= 0.5
+                    self.draw_pill(fx0 + mw + 3.0, by0, fx1, by0 + ms_h, "S", s_on, accent, "toggle", {"zctrl": zs})
+                zl = self._get_zctrl(lk)
+                if zl is not None:
+                    col = self.pal["signal"] if i >= 4 else accent
+                    self.draw_vfader(
+                        fx0, by0 + ms_h + 4.0, fx1, y1, zl,
+                        label=lbl, accent=col, enc_idx=eidx if osc_act else None,
+                    )
+        elif cur_g == 1:
+            subs = [self._subpage_by_title(sec, "Mix: Sends"), self._subpage_by_title(sec, "Mix: FX Ret")]
+            self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
+        elif cur_g == 2:
+            subs = [self._subpage_by_title(sec, "Mix: Master"), self._subpage_by_title(sec, "Mix: FM/Ring")]
+            self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
+        else:
+            subs = [self._subpage_by_title(sec, "Mix: Route"), self._subpage_by_title(sec, "Mix: Tone")]
+            self.draw_multi_quad_grid(x0, by0, x1, y1, subs, accent=accent, cols=2)
