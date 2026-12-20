@@ -1127,25 +1127,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         return None
 
     def _draw_group_bar(self, x0, y0, x1, y1, accent, items):
-        """Draw a single full-width segmented bar: items = [(label, is_active, target_page_title), ...]."""
-        c = self.widget_canvas
-        gap = 4
-        c.create_rectangle(x0, y0, x1, y1, fill=self.pal["track"], outline=self.pal["border"], width=1)
-        n = max(1, len(items))
-        bw = (x1 - x0 - 4 - gap * (n - 1)) / float(n)
-        fsz = max(9, min(13, int((y1 - y0) * 0.33)))
-        for i, (lbl, sel, page_title) in enumerate(items):
-            bx0 = x0 + 2 + i * (bw + gap)
-            bx1 = bx0 + bw
-            if sel:
-                c.create_rectangle(bx0, y0 + 2, bx1, y1 - 2, fill=self.pal["panel_hi"], outline=self.pal["border_hi"], width=1)
-                c.create_rectangle(bx0 + 3, y1 - 4, bx1 - 3, y1 - 2, fill=accent, outline="")
-            c.create_text(
-                (bx0 + bx1) * 0.5, (y0 + y1) * 0.5, text=lbl,
-                fill=self.pal["text"] if sel else self.pal["dim"],
-                font=self.fit_font(lbl, max(10, bw - 6), fsz, bold=sel),
-            )
-            self.add_hitbox(bx0, y0, bx1, y1, "subpage", page_title)
+        self.draw_group_bar(x0, y0, x1, y1, accent, items, gap=4)
 
     def draw_custom_body(self, x0, y0, x1, y1):
         if not (0 <= self.active_section_idx < len(self._sections)):
@@ -1173,8 +1155,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         elif sec.title == "Mix":
             self._draw_mix_body(x0, y0, x1, y1, accent, sub_h, gap, sec)
         else:
-            self.draw_subpage_bar(x0, y0, x1, y0 + sub_h, gap=gap)
-            self.draw_control_grid(x0, y0 + sub_h + gap, x1, y1, accent=accent)
+            self.draw_fallback_page(x0, y0, x1, y1)
 
     def _draw_macro_body(self, x0, y0, x1, y1, accent, sub_h, gap, sec):
         """Dense 8-control Macro screens: Macros 1-8 | Play & Voice | Global & Sys."""
