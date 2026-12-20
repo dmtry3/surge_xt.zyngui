@@ -1015,7 +1015,7 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         c.create_rectangle(
             x0, y0, x1, y1,
             fill=self.pal["panel"],
-            outline=mix_hex(self.pal["border_hi"], enc_col, 0.35) if active else self.pal["border"],
+            outline=mix_hex(self.pal["border"], enc_col, 0.14) if active else self.pal["border"],
             width=1,
         )
         # Subtle top bevel highlight
