@@ -1589,11 +1589,12 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         shape_act = self.active_page_title == f"Osc: O{oi} Shape"
         self.draw_pill(x0, by0, x0 + btn_w, by0 + nav_h, "◀", False, accent, "osc_type_step", (oi, -1))
         self.draw_pill(mid_x - btn_w, by0, mid_x, by0 + nav_h, "▶", False, accent, "osc_type_step", (oi, 1))
-        self.draw_rounded_rect(
+        c.create_rectangle(
             x0 + btn_w + 4, by0, mid_x - btn_w - 4, by0 + nav_h,
-            radius=9.0, fill=self.pal["panel"],
+            fill=self.pal["panel"],
             outline=self._card_outline(shape_act, accent), width=1,
         )
+        c.create_line(x0 + btn_w + 5, by0 + 1, mid_x - btn_w - 5, by0 + 1, fill=self.pal["bevel"], width=1)
         osc_txt = f"O{oi}: {t_name} ▾"
         c.create_text(
             (x0 + mid_x) * 0.5, by0 + nav_h * 0.5,
@@ -1748,10 +1749,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         f_name = FILTER_TYPES[f_idx]
         self.draw_pill(x0, y0, x0 + btn_w, y0 + nav_h, "◀", False, accent, "flt_type_step", (fi, -1))
         self.draw_pill(mid_x - btn_w, y0, mid_x, y0 + nav_h, "▶", False, accent, "flt_type_step", (fi, 1))
-        self.draw_rounded_rect(
+        c.create_rectangle(
             x0 + btn_w + 4, y0, mid_x - btn_w - 4, y0 + nav_h,
-            radius=9.0, fill=self.pal["panel"], outline=self.pal["border"], width=1,
+            fill=self.pal["panel"], outline=self.pal["border"], width=1,
         )
+        c.create_line(x0 + btn_w + 5, y0 + 1, mid_x - btn_w - 5, y0 + 1, fill=self.pal["bevel"], width=1)
         flt_txt = f"F{fi}: {f_name} ▾"
         c.create_text(
             (x0 + mid_x) * 0.5, y0 + nav_h * 0.5,
@@ -2042,10 +2044,11 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
         fxt_name = FX_TYPES[fxt_idx]
         self.draw_pill(x0, ny0, x0 + btn_w, ny0 + nav_h, "◀", False, accent, "fx_type_step", (cur_key, -1))
         self.draw_pill(x1 - btn_w, ny0, x1, ny0 + nav_h, "▶", False, accent, "fx_type_step", (cur_key, 1))
-        self.draw_rounded_rect(
+        c.create_rectangle(
             x0 + btn_w + 4, ny0, x1 - btn_w - 4, ny0 + nav_h,
-            radius=9.0, fill=self.pal["panel"], outline=self.pal["border"], width=1,
+            fill=self.pal["panel"], outline=self.pal["border"], width=1,
         )
+        c.create_line(x0 + btn_w + 5, ny0 + 1, x1 - btn_w - 5, ny0 + 1, fill=self.pal["bevel"], width=1)
         fx_txt = f"FX {cur_lbl}: {fxt_name} ▾"
         c.create_text(
             (x0 + x1) * 0.5, ny0 + nav_h * 0.5,
