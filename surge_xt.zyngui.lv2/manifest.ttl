@@ -1,10 +1,12 @@
 @prefix ui:     <http://lv2plug.in/ns/extensions/ui#> .
 @prefix zyngui: <http://zynthian.org/ns/lv2/zyngui#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
 
 <https://surge-synthesizer.github.io/lv2/surge-xt> ui:ui <http://zynthian.org/plugins/zyngui/user/surge_xt#surge_xt> .
 
 <http://zynthian.org/plugins/zyngui/user/surge_xt#surge_xt>
 	a zyngui:widget ;
+	rdfs:label "dmtry3 SurgeXT" ;
 	ui:binary <zynthian_widget_surge_xt.py> ;
 	zyngui:apiVersion 1 ;
 	zyngui:help <zynthian_widget_surge_xt.html> .
