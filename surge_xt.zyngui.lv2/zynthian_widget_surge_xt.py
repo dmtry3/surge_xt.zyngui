@@ -204,6 +204,9 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
     SHOW_ENCODER_BADGES = False
     SLIDER_CAP_STYLE = "round"
 
+    # UP/DOWN reach the widget on release as short/bold pushes (no push action, no auto-repeat)
+    short_bold_cuias = ("arrow_up", "arrow_down")
+
     def _enc_color(self, accent=None):
         return SURGE_TEAL
 
@@ -818,6 +821,42 @@ class zynthian_widget_surge_xt(ZynthianTouchWidget):
             remaining_title=remaining_title,
             refresh_host=refresh_host,
         )
+
+    def move_page(self, step):
+        """Short push: next/previous subpage, carrying on into the adjacent section; no wrap."""
+        order = self._page_order
+        if not order:
+            return False
+        if self.active_page_title in order:
+            idx = order.index(self.active_page_title) + step
+        else:
+            idx = 0 if step > 0 else len(order) - 1
+        if not 0 <= idx < len(order):
+            return True
+        self.select_page(order[idx])
+        self._last_snapshot = None
+        self.redraw()
+        return True
+
+    def arrow(self, step, params):
+        """UP/DOWN: short = subpage, bold = section. None (keyboard arrow) acts as short."""
+        if params and str(params[0]).upper() == "B":
+            if not self._sections:
+                return False
+            if not 0 <= self.active_section_idx + step < len(self._sections):
+                return True  # no wrap
+            return self.jump_section(step)
+        return self.move_page(step)
+
+    def cuia_arrow_up(self, params=None):
+        return self.arrow(-1, params)
+
+    def cuia_arrow_down(self, params=None):
+        return self.arrow(1, params)
+
+    def switch(self, swi, t="S"):
+        # Navigation arrives through cuia_arrow_up/down: the physical switches need no extra handling
+        return False
 
     def on_processor_changed(self, processor):
         self._index_controllers()
